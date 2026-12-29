@@ -101,6 +101,16 @@ fun EarphoneConfigScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 StatusRow(
+                    "Accessibility Key Hook",
+                    if (state.permissions.accessibilityEnabled) "Active" else "OFF (Enable in Permissions)",
+                    if (state.permissions.accessibilityEnabled) SmartSenseColors.NeonGreen else SmartSenseColors.CoralError
+                )
+                StatusRow(
+                    "Service Running",
+                    if (state.serviceRunning) "Yes" else "No (Tap Acquire below)",
+                    if (state.serviceRunning) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
+                )
+                StatusRow(
                     "BT Button Focus",
                     if (conn.mediaFocusActive) "Active (Ready)" else "Inactive — tap Acquire",
                     if (conn.mediaFocusActive) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
@@ -112,6 +122,22 @@ fun EarphoneConfigScreen(
                     if (conn.detectedButtons.isEmpty()) "Press headset buttons to detect" else "${conn.detectedButtons.size} / ${EarphoneButton.entries.size}",
                     if (conn.detectedButtons.isNotEmpty()) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (conn.recentRawEvents.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Recent Hardware Events:",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    conn.recentRawEvents.take(5).forEach { entry ->
+                        Text(
+                            text = entry,
+                            fontSize = 11.sp,
+                            color = SmartSenseColors.CyanGlow
+                        )
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = onAcquireBtFocus,

@@ -249,6 +249,7 @@ data class EarphoneConnectionState(
     val mediaFocusActive: Boolean = false,
     val lastButtonLabel: String = "None",
     val lastRawKeyEvent: String = "No hardware key received yet",
+    val recentRawEvents: List<String> = emptyList(),
     val lastButtonTimestampMs: Long = 0L,
     val detectedButtons: Set<EarphoneButton> = emptySet()
 )

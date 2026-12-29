@@ -62,7 +62,13 @@ fun ScrollSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionCard(title = "Scrolling Engine Controls") {
+            SectionCard(title = "Optional Auto-Scroll Timer (No Camera)") {
+                Text(
+                    "Note: This runs a timer that scrolls automatically regardless of the camera. Keep OFF if you want Eye/Hand/Earphone-only scrolling.",
+                    fontSize = 11.sp,
+                    color = SmartSenseColors.AmberWarn
+                )
+                Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

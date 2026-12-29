@@ -366,7 +366,10 @@ fun DashboardScreen(
                     LiveMetricRow(
                         icon = Icons.Rounded.Videocam,
                         label = "Camera:",
-                        value = if (state.cameraActive) "Active (On-Device)" else "Standby",
+                        value = if (state.cameraActive) {
+                            val fps = maxOf(state.eyeTelemetry.fps, state.handTelemetry.fps)
+                            if (fps > 0.1f) "Active (${"%.0f".format(fps)} FPS)" else "Active (On-Device)"
+                        } else "Standby",
                         valueColor = if (state.cameraActive) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(5.dp))
@@ -379,11 +382,14 @@ fun DashboardScreen(
                     Spacer(Modifier.height(5.dp))
                     LiveMetricRow(
                         icon = Icons.Rounded.SwapVert,
-                        label = "Scrolling:",
-                        value = state.scrollState.label,
+                        label = "Timer Scroll:",
+                        value = when (state.scrollState) {
+                            ScrollState.SCROLLING -> "AUTO TIMER ON"
+                            ScrollState.WAITING_FOR_APP -> "Timer Waiting"
+                            else -> "Off (AI Only)"
+                        },
                         valueColor = when (state.scrollState) {
-                            ScrollState.SCROLLING -> SmartSenseColors.NeonGreen
-                            ScrollState.WAITING_FOR_APP, ScrollState.PAUSED -> SmartSenseColors.AmberWarn
+                            ScrollState.SCROLLING, ScrollState.WAITING_FOR_APP -> SmartSenseColors.AmberWarn
                             else -> SmartSenseColors.CyanGlow
                         }
                     )
@@ -418,7 +424,8 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Start / Stop Controls (matching mockup center green play orb)
+        // Quick Start / Stop Controls
+        val isAiActive = state.serviceRunning || isScrollArmed
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -460,10 +467,10 @@ fun DashboardScreen(
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
-                                colors = if (isScrollArmed) {
-                                    listOf(SmartSenseColors.AmberWarn, Color(0xFFD98200))
-                                } else {
-                                    listOf(SmartSenseColors.NeonGreen, SmartSenseColors.EmeraldDark)
+                                colors = when {
+                                    isScrollArmed -> listOf(SmartSenseColors.AmberWarn, Color(0xFFD98200))
+                                    state.serviceRunning -> listOf(SmartSenseColors.ElectricBlue, SmartSenseColors.DeepBlue)
+                                    else -> listOf(SmartSenseColors.NeonGreen, SmartSenseColors.EmeraldDark)
                                 }
                             )
                         )
@@ -472,8 +479,8 @@ fun DashboardScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isScrollArmed) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isScrollArmed) "Stop Scrolling" else "Start Scrolling",
+                        imageVector = if (isAiActive) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (isAiActive) "Stop" else "Start AI Control",
                         tint = Color.White,
                         modifier = Modifier.size(44.dp)
                     )
@@ -481,9 +488,10 @@ fun DashboardScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = when {
-                        isScrolling -> "Scrolling Active"
-                        isWaitingForApp -> "Open Selected App"
-                        else -> "Start Scrolling"
+                        isScrolling -> "Stop Timer Scroll"
+                        isWaitingForApp -> "Timer Waiting"
+                        state.serviceRunning -> "AI Control Active"
+                        else -> "Start AI Control"
                     },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,

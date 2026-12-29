@@ -159,9 +159,6 @@ class EarphoneController(
     fun start() {
         if (isStarted) {
             refreshConnectedDevices()
-            if (settingsProvider().keepButtonFocus) {
-                acquireButtonFocus()
-            }
             return
         }
         isStarted = true
@@ -561,7 +558,15 @@ class EarphoneController(
     }
 
     private fun recordRawEvent(msg: String) {
-        _connectionState.update { it.copy(lastRawKeyEvent = msg) }
+        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val entry = "[$time] $msg"
+        _connectionState.update {
+            it.copy(
+                lastRawKeyEvent = entry,
+                recentRawEvents = (listOf(entry) + it.recentRawEvents).take(8)
+            )
+        }
     }
 
     fun stop() {

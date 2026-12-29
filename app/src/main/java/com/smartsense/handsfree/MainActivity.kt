@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     orchestrator.setModeEnabled(mode, enabled)
                                 },
-                                onToggleScroll = { orchestrator.toggleScrolling() },
+                                onToggleScroll = { orchestrator.toggleAiControl() },
                                 onStopAll = { orchestrator.stopAll() },
                                 onOpenEyeSettings = { navController.navigate(Screen.EyeCalibration.route) },
                                 onOpenEarphoneSettings = { navController.navigate(Screen.EarphoneConfig.route) },

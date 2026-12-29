@@ -161,7 +161,8 @@ class ControlOrchestrator(
     }
 
     fun launchAndArmApp(packageName: String): Boolean {
-        // Ensure the app is enabled in target apps, arm scrolling, start service, and open the app
+        // Enable app in target list, start AI service (Eye/Hand/Earphone), and open app.
+        // CRITICAL: Never start blind continuous timer scrolling automatically!
         updateSettings { s ->
             s.copy(
                 scroll = s.scroll.copy(
@@ -169,8 +170,9 @@ class ControlOrchestrator(
                 )
             )
         }
+        scrollEngine.stop()
         onForegroundPackageChanged(packageName)
-        startScrolling()
+        syncServiceState()
         return InstalledAppsLoader.launchApp(context, packageName)
     }
 
@@ -221,6 +223,32 @@ class ControlOrchestrator(
                 )
             }
             stopForegroundService()
+        }
+    }
+
+    /**
+     * Dashboard primary button: starts/stops the AI Foreground Service (Eye/Hand/Earphone)
+     * WITHOUT ever triggering blind timer auto-scrolling!
+     */
+    fun toggleAiControl() {
+        refreshPermissions()
+        val s = _uiState.value
+        val isAutoTimerRunning = s.scrollState == ScrollState.SCROLLING || s.scrollState == ScrollState.WAITING_FOR_APP
+        if (isAutoTimerRunning) {
+            stopScrolling()
+            return
+        }
+        if (s.serviceRunning) {
+            stopAll()
+        } else {
+            // If user hasn't toggled any mode yet, leave modes explicit and start service cleanly
+            val hasAnyMode = s.settings.eye.enabled || s.settings.hand.enabled || s.settings.earphone.enabled
+            if (hasAnyMode) {
+                ensureForegroundServiceRunning()
+            } else {
+                // Default to safe Earphone Control if camera modes aren't enabled yet
+                setModeEnabled(ControlMode.EARPHONE, true)
+            }
         }
     }
 

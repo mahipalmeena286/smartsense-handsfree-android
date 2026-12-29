@@ -170,7 +170,7 @@ class CameraTrackingManager(
                     val analysis = ImageAnalysis.Builder()
                         .setTargetResolution(Size(480, 360))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                         .build()
                     analysis.setAnalyzer(analysisExecutor) { imageProxy ->
                         analyzeImageProxy(imageProxy)
