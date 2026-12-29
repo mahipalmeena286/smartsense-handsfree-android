@@ -248,6 +248,11 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onUpdateSettings = { orchestrator.updateSettings(it) },
                                 onRefreshDevices = { orchestrator.earphoneController.refreshConnectedDevices() },
+                                onAcquireBtFocus = {
+                                    orchestrator.setModeEnabled(ControlMode.EARPHONE, true)
+                                    orchestrator.earphoneController.start()
+                                    orchestrator.earphoneController.acquireButtonFocus()
+                                },
                                 onTriggerFallbackButton = { btn -> orchestrator.earphoneController.triggerFallbackButton(btn) },
                                 onBack = { navController.popBackStack() }
                             )
@@ -333,7 +338,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val orchestrator = SmartSenseApp.instance.orchestrator
         if (orchestrator.uiState.value.settings.earphone.enabled) {
-            if (orchestrator.earphoneController.handleKeyEvent(event)) {
+            if (orchestrator.earphoneController.handleKeyEvent(event, sourceTag = "Activity")) {
                 return true
             }
         }

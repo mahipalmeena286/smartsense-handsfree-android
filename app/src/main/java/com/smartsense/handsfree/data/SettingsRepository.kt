@@ -75,6 +75,7 @@ class SettingsRepository(private val context: Context) {
         val EAR_MULTITAP_MS = longPreferencesKey("ear_multitap_ms")
         val EAR_LONG_PRESS_MS = longPreferencesKey("ear_long_press_ms")
         val EAR_TRACK_VOLUME = booleanPreferencesKey("ear_track_volume")
+        val EAR_KEEP_BUTTON_FOCUS = booleanPreferencesKey("ear_keep_button_focus")
         val EAR_ENABLED_BUTTONS = stringPreferencesKey("ear_enabled_buttons")
         val EAR_ACTION_MAP = stringPreferencesKey("ear_action_map")
 
@@ -174,29 +175,29 @@ class SettingsRepository(private val context: Context) {
                 ?: AppThemeMode.DARK,
             eye = EyeSettings(
                 enabled = p[Keys.EYE_ENABLED] ?: false,
-                sensitivity = p[Keys.EYE_SENSITIVITY] ?: 0.50f,
-                minBlinkMs = p[Keys.EYE_MIN_BLINK_MS] ?: 170L,
-                intentionalBlinkMaxMs = p[Keys.EYE_INTENTIONAL_MAX_MS] ?: 480L,
-                doubleBlinkWindowMs = p[Keys.EYE_DOUBLE_WINDOW_MS] ?: 520L,
-                longBlinkMs = p[Keys.EYE_LONG_BLINK_MS] ?: 700L,
-                longClosureMs = p[Keys.EYE_LONG_CLOSURE_MS] ?: 1800L,
-                gestureCooldownMs = p[Keys.EYE_COOLDOWN_MS] ?: 800L,
+                sensitivity = p[Keys.EYE_SENSITIVITY] ?: 0.40f,
+                minBlinkMs = p[Keys.EYE_MIN_BLINK_MS] ?: 240L,
+                intentionalBlinkMaxMs = p[Keys.EYE_INTENTIONAL_MAX_MS] ?: 550L,
+                doubleBlinkWindowMs = p[Keys.EYE_DOUBLE_WINDOW_MS] ?: 580L,
+                longBlinkMs = p[Keys.EYE_LONG_BLINK_MS] ?: 800L,
+                longClosureMs = p[Keys.EYE_LONG_CLOSURE_MS] ?: 1900L,
+                gestureCooldownMs = p[Keys.EYE_COOLDOWN_MS] ?: 1300L,
                 antiFalseBlinkEnabled = p[Keys.EYE_ANTI_FALSE] ?: true,
                 calibratedOpenEar = p[Keys.EYE_CAL_OPEN_EAR] ?: 0.31f,
                 calibratedClosedEar = p[Keys.EYE_CAL_CLOSED_EAR] ?: 0.14f,
                 calibratedOpenBlendshape = p[Keys.EYE_CAL_OPEN_BS] ?: 0.10f,
-                calibratedClosedBlendshape = p[Keys.EYE_CAL_CLOSED_BS] ?: 0.72f,
+                calibratedClosedBlendshape = p[Keys.EYE_CAL_CLOSED_BS] ?: 0.78f,
                 isCalibrated = p[Keys.EYE_CALIBRATED] ?: false,
                 enabledGestures = eyeEnabledGestures,
                 actionMap = decodeEnumMap(p[Keys.EYE_ACTION_MAP], EyeGesture.entries) { it.defaultAction }
             ),
             hand = HandSettings(
                 enabled = p[Keys.HAND_ENABLED] ?: false,
-                sensitivity = p[Keys.HAND_SENSITIVITY] ?: 0.6f,
-                minConfidence = p[Keys.HAND_MIN_CONFIDENCE] ?: 0.62f,
-                activationDelayMs = p[Keys.HAND_ACTIVATION_DELAY_MS] ?: 420L,
-                gestureCooldownMs = p[Keys.HAND_COOLDOWN_MS] ?: 800L,
-                swipeThreshold = p[Keys.HAND_SWIPE_THRESHOLD] ?: 0.13f,
+                sensitivity = p[Keys.HAND_SENSITIVITY] ?: 0.55f,
+                minConfidence = p[Keys.HAND_MIN_CONFIDENCE] ?: 0.68f,
+                activationDelayMs = p[Keys.HAND_ACTIVATION_DELAY_MS] ?: 480L,
+                gestureCooldownMs = p[Keys.HAND_COOLDOWN_MS] ?: 1000L,
+                swipeThreshold = p[Keys.HAND_SWIPE_THRESHOLD] ?: 0.15f,
                 detectLeftHand = p[Keys.HAND_DETECT_LEFT] ?: true,
                 detectRightHand = p[Keys.HAND_DETECT_RIGHT] ?: true,
                 antiAccidentalEnabled = p[Keys.HAND_ANTI_ACCIDENTAL] ?: true,
@@ -207,9 +208,10 @@ class SettingsRepository(private val context: Context) {
             ),
             earphone = EarphoneSettings(
                 enabled = p[Keys.EAR_ENABLED] ?: false,
-                multiTapWindowMs = p[Keys.EAR_MULTITAP_MS] ?: 420L,
+                multiTapWindowMs = p[Keys.EAR_MULTITAP_MS] ?: 450L,
                 longPressMs = p[Keys.EAR_LONG_PRESS_MS] ?: 650L,
                 trackVolumeKeys = p[Keys.EAR_TRACK_VOLUME] ?: true,
+                keepButtonFocus = p[Keys.EAR_KEEP_BUTTON_FOCUS] ?: true,
                 enabledButtons = earEnabledButtons,
                 actionMap = decodeEnumMap(p[Keys.EAR_ACTION_MAP], EarphoneButton.entries) { it.defaultAction }
             ),
@@ -222,7 +224,7 @@ class SettingsRepository(private val context: Context) {
                     ?: ScrollDirection.DOWN,
                 restrictToSelectedApps = p[Keys.SCROLL_RESTRICT_APPS] ?: true,
                 allowedPackages = allowedPackages,
-                maxAutoScrollMinutes = (p[Keys.SCROLL_MAX_MINUTES] ?: 10L).toInt().coerceIn(1, 120),
+                maxAutoScrollMinutes = (p[Keys.SCROLL_MAX_MINUTES] ?: 5L).toInt().coerceIn(1, 120),
                 pauseOnScreenOff = p[Keys.SCROLL_PAUSE_SCREEN_OFF] ?: true,
                 perAppProfiles = decodePerAppProfiles(p[Keys.SCROLL_PER_APP])
             ),
@@ -276,6 +278,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.EAR_MULTITAP_MS] = s.earphone.multiTapWindowMs
         p[Keys.EAR_LONG_PRESS_MS] = s.earphone.longPressMs
         p[Keys.EAR_TRACK_VOLUME] = s.earphone.trackVolumeKeys
+        p[Keys.EAR_KEEP_BUTTON_FOCUS] = s.earphone.keepButtonFocus
         p[Keys.EAR_ENABLED_BUTTONS] = s.earphone.enabledButtons.joinToString(",") { it.name }
         p[Keys.EAR_ACTION_MAP] = encodeEnumMap(s.earphone.actionMap)
 

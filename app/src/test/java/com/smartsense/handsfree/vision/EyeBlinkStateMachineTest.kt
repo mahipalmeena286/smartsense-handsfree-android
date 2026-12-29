@@ -23,16 +23,28 @@ class EyeBlinkStateMachineTest {
     )
 
     private fun openFrame(t: Long) = EyeFrameSample(t, leftEar = 0.31f, rightEar = 0.31f, leftBlinkScore = 0.08f, rightBlinkScore = 0.08f)
-    private fun bothClosed(t: Long) = EyeFrameSample(t, leftEar = 0.12f, rightEar = 0.12f, leftBlinkScore = 0.85f, rightBlinkScore = 0.85f)
-    private fun leftClosedOnly(t: Long) = EyeFrameSample(t, leftEar = 0.12f, rightEar = 0.31f, leftBlinkScore = 0.85f, rightBlinkScore = 0.07f)
-    private fun rightClosedOnly(t: Long) = EyeFrameSample(t, leftEar = 0.31f, rightEar = 0.12f, leftBlinkScore = 0.07f, rightBlinkScore = 0.85f)
+    private fun lookingDownFrame(t: Long) = EyeFrameSample(t, leftEar = 0.23f, rightEar = 0.23f, leftBlinkScore = 0.54f, rightBlinkScore = 0.54f)
+    private fun bothClosed(t: Long) = EyeFrameSample(t, leftEar = 0.12f, rightEar = 0.12f, leftBlinkScore = 0.90f, rightBlinkScore = 0.90f)
+    private fun leftClosedOnly(t: Long) = EyeFrameSample(t, leftEar = 0.12f, rightEar = 0.31f, leftBlinkScore = 0.90f, rightBlinkScore = 0.07f)
+    private fun rightClosedOnly(t: Long) = EyeFrameSample(t, leftEar = 0.31f, rightEar = 0.12f, leftBlinkScore = 0.07f, rightBlinkScore = 0.90f)
+
+    @Test
+    fun lookingDownDoesNotTriggerFalseBlink() {
+        val sm = EyeBlinkStateMachine()
+        val strictDefaults = EyeSettings(enabled = true)
+        sm.process(openFrame(0), strictDefaults)
+        for (t in 200L..2500L step 100L) {
+            val r = sm.process(lookingDownFrame(t), strictDefaults)
+            assertNull("Looking down should not trigger blink at t=$t", r.detectedGesture)
+        }
+    }
 
     @Test
     fun rapidNaturalBlinkIsFiltered() {
         val sm = EyeBlinkStateMachine()
         sm.process(openFrame(0), settings)
         sm.process(bothClosed(100), settings)
-        val result = sm.process(openFrame(180), settings) // 80ms blink < 130ms min
+        val result = sm.process(openFrame(180), settings) // 80ms blink < minBlinkMs
         assertNull(result.detectedGesture)
         assertTrue(result.falseBlinkFiltered)
         assertEquals(1, sm.falseBlinksFilteredCount)
@@ -45,14 +57,14 @@ class EyeBlinkStateMachineTest {
     fun intentionalSingleBlinkFiresAfterDoubleWindow() {
         val sm = EyeBlinkStateMachine()
         sm.process(openFrame(0), settings)
-        sm.process(bothClosed(100), settings)
-        val release = sm.process(openFrame(300), settings) // 200ms intentional blink
+        sm.process(bothClosed(200), settings)
+        val release = sm.process(openFrame(460), settings) // 260ms intentional blink
         assertNull(release.detectedGesture)
 
-        val tooEarly = sm.process(openFrame(600), settings)
+        val tooEarly = sm.process(openFrame(700), settings)
         assertNull(tooEarly.detectedGesture)
 
-        val fired = sm.process(openFrame(850), settings) // > 520ms after release
+        val fired = sm.process(openFrame(1050), settings) // > 520ms after release
         assertEquals(EyeGesture.SINGLE_BLINK, fired.detectedGesture)
     }
 
@@ -95,12 +107,12 @@ class EyeBlinkStateMachineTest {
         val sm = EyeBlinkStateMachine()
         sm.process(openFrame(0), settings)
         sm.process(leftClosedOnly(100), settings)
-        val leftWink = sm.process(leftClosedOnly(350), settings)
+        val leftWink = sm.process(leftClosedOnly(420), settings) // 320ms deliberate wink
         assertEquals(EyeGesture.LEFT_WINK, leftWink.detectedGesture)
 
-        sm.process(openFrame(500), settings)
+        sm.process(openFrame(550), settings)
         sm.process(rightClosedOnly(1000), settings)
-        val rightWink = sm.process(rightClosedOnly(1250), settings)
+        val rightWink = sm.process(rightClosedOnly(1320), settings) // 320ms deliberate wink
         assertEquals(EyeGesture.RIGHT_WINK, rightWink.detectedGesture)
     }
 

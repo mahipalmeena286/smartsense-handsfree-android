@@ -23,14 +23,16 @@ class ScrollSafetyTest {
             restrictToSelectedApps = true,
             allowedPackages = setOf("com.instagram.android", "com.google.android.youtube")
         )
-        assertFalse(s.isPackageAllowed(null, ownPkg))
-        assertFalse(s.isPackageAllowed("", ownPkg))
-        assertFalse(s.isPackageAllowed(ownPkg, ownPkg))
-        assertFalse(s.isPackageAllowed("com.android.systemui", ownPkg))
-        assertFalse(s.isPackageAllowed("com.android.settings", ownPkg))
-        assertFalse(s.isPackageAllowed("com.whatsapp", ownPkg))
-        assertTrue(s.isPackageAllowed("com.instagram.android", ownPkg))
-        assertTrue(s.isPackageAllowed("com.google.android.youtube", ownPkg))
+        val home = setOf("com.google.android.apps.nexuslauncher", "com.miui.home")
+        assertFalse(s.isPackageAllowed(null, ownPkg, home))
+        assertFalse(s.isPackageAllowed("", ownPkg, home))
+        assertFalse(s.isPackageAllowed(ownPkg, ownPkg, home))
+        assertFalse(s.isPackageAllowed("com.android.systemui", ownPkg, home))
+        assertFalse(s.isPackageAllowed("com.android.settings", ownPkg, home))
+        assertFalse(s.isPackageAllowed("com.miui.home", ownPkg, home))
+        assertFalse(s.isPackageAllowed("com.whatsapp", ownPkg, home))
+        assertTrue(s.isPackageAllowed("com.instagram.android", ownPkg, home))
+        assertTrue(s.isPackageAllowed("com.google.android.youtube", ownPkg, home))
     }
 
     @Test

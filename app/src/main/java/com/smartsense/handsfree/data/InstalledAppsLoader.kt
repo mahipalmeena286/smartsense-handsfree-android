@@ -57,4 +57,15 @@ object InstalledAppsLoader {
             true
         }.getOrDefault(false)
     }
+
+    fun loadHomePackages(context: Context): Set<String> {
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+        }
+        return runCatching {
+            context.packageManager.queryIntentActivities(intent, 0)
+                .mapNotNull { it.activityInfo?.packageName }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
 }

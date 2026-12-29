@@ -46,6 +46,13 @@ class SmartSenseAccessibilityService : AccessibilityService() {
             pkg == "com.android.vending.billing"
     }
 
+    override fun onKeyEvent(event: android.view.KeyEvent?): Boolean {
+        if (event == null) return false
+        val orchestrator = runCatching { SmartSenseApp.instance.orchestrator }.getOrNull() ?: return false
+        if (!orchestrator.uiState.value.settings.earphone.enabled) return false
+        return orchestrator.earphoneController.handleKeyEvent(event, sourceTag = "Accessibility")
+    }
+
     override fun onInterrupt() {
         Log.w(TAG, "SmartSenseAccessibilityService interrupted")
     }

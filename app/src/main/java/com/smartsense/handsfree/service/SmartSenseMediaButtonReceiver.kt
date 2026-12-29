@@ -2,13 +2,13 @@ package com.smartsense.handsfree.service
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
 import androidx.media.session.MediaButtonReceiver
 import com.smartsense.handsfree.SmartSenseApp
 
 /**
- * Receives hardware media button broadcasts from wired & Bluetooth earphones/TWS earbuds
- * and forwards them to SmartSense's active EarphoneController / ForegroundService.
+ * Receives hardware media button broadcasts from wired & Bluetooth earphones/TWS earbuds.
+ * Dispatches synchronously into EarphoneController to avoid Android 12+ foreground-service
+ * startup delays or ForegroundServiceStartNotAllowedException.
  */
 class SmartSenseMediaButtonReceiver : MediaButtonReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
@@ -18,18 +18,11 @@ class SmartSenseMediaButtonReceiver : MediaButtonReceiver() {
             return
         }
 
-        val app = context.applicationContext as? SmartSenseApp
-        val enabled = app?.orchestrator?.uiState?.value?.settings?.earphone?.enabled ?: false
+        val app = context.applicationContext as? SmartSenseApp ?: return
+        val enabled = app.orchestrator.uiState.value.settings.earphone.enabled
         if (!enabled) return
 
-        val serviceIntent = Intent(context, SmartSenseForegroundService::class.java).apply {
-            action = SmartSenseForegroundService.ACTION_MEDIA_BUTTON
-            putExtra(Intent.EXTRA_INTENT, intent)
-        }
-        runCatching {
-            ContextCompat.startForegroundService(context, serviceIntent)
-        }.onFailure {
-            app.orchestrator.earphoneController.handleMediaButtonIntent(intent)
-        }
+        // Handle synchronously immediately!
+        app.orchestrator.earphoneController.handleMediaButtonIntent(intent)
     }
 }

@@ -48,6 +48,7 @@ fun EarphoneConfigScreen(
     state: SmartSenseUiState,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRefreshDevices: () -> Unit,
+    onAcquireBtFocus: () -> Unit,
     onTriggerFallbackButton: (EarphoneButton) -> Unit,
     onBack: () -> Unit
 ) {
@@ -68,8 +69,8 @@ fun EarphoneConfigScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Connection status
-            SectionCard(title = "Connection Status") {
+            // Connection status & live Bluetooth diagnostics
+            SectionCard(title = "Connection & Live Signal Diagnostics") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -99,16 +100,49 @@ fun EarphoneConfigScreen(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                StatusRow("Last Button Detected", conn.lastButtonLabel, SmartSenseColors.CyanGlow)
+                StatusRow(
+                    "BT Button Focus",
+                    if (conn.mediaFocusActive) "Active (Ready)" else "Inactive — tap Acquire",
+                    if (conn.mediaFocusActive) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
+                )
+                StatusRow("Last Button Classified", conn.lastButtonLabel, SmartSenseColors.CyanGlow)
+                StatusRow("Last Raw Hardware Signal", conn.lastRawKeyEvent, MaterialTheme.colorScheme.onSurface)
                 StatusRow(
                     "Detected On This Hardware",
                     if (conn.detectedButtons.isEmpty()) "Press headset buttons to detect" else "${conn.detectedButtons.size} / ${EarphoneButton.entries.size}",
                     if (conn.detectedButtons.isNotEmpty()) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = onAcquireBtFocus,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.ElectricBlue)
+                ) {
+                    Text("Acquire Bluetooth Button Focus", color = Color.White, fontWeight = FontWeight.Bold)
+                }
             }
 
             // Hardware Detection Matrix & Timing
             SectionCard(title = "Button Detection & Timing") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Hold Bluetooth Button Focus", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Keeps MediaSession active so TWS earbuds route taps here", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = ear.keepButtonFocus,
+                        onCheckedChange = { v ->
+                            onUpdateSettings { it.copy(earphone = it.earphone.copy(keepButtonFocus = v)) }
+                            if (v) onAcquireBtFocus()
+                        }
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

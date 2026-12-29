@@ -22,14 +22,18 @@ data class EyeStepResult(
 )
 
 /**
- * Pure Kotlin state machine that fuses MediaPipe eye blendshapes with Eye Aspect Ratio (EAR)
- * and applies anti-false-blink filtering to distinguish natural blinks from intentional gestures.
+ * Hardened EyeBlinkStateMachine that fuses MediaPipe eye blendshapes with 6-point EAR.
+ * Prevents runaway scrolling caused by:
+ * - looking slightly downward at the phone (raises MediaPipe blink scores to ~0.45-0.55)
+ * - natural involuntary blinking (100-220ms)
+ * - noisy oscillating blink edges without a clean open-eye recovery period
  */
 class EyeBlinkStateMachine {
 
     private var bothClosedStartMs: Long? = null
     private var leftWinkStartMs: Long? = null
     private var rightWinkStartMs: Long? = null
+    private var openStableSinceMs: Long? = null
 
     private var longClosureFired = false
     private var longBlinkFired = false
@@ -39,10 +43,6 @@ class EyeBlinkStateMachine {
     private var pendingSingleBlinkReleaseMs: Long? = null
     private var lastGestureTimeMs: Long = 0L
 
-    // Moving EMA baseline for slight head/lighting drift
-    private var smoothedLeftOpenEar: Float? = null
-    private var smoothedRightOpenEar: Float? = null
-
     var falseBlinksFilteredCount: Int = 0
         private set
 
@@ -50,14 +50,13 @@ class EyeBlinkStateMachine {
         bothClosedStartMs = null
         leftWinkStartMs = null
         rightWinkStartMs = null
+        openStableSinceMs = null
         longClosureFired = false
         longBlinkFired = false
         leftWinkFired = false
         rightWinkFired = false
         pendingSingleBlinkReleaseMs = null
         lastGestureTimeMs = 0L
-        smoothedLeftOpenEar = null
-        smoothedRightOpenEar = null
         falseBlinksFilteredCount = 0
     }
 
@@ -65,16 +64,15 @@ class EyeBlinkStateMachine {
         val now = sample.timestampMs
         val sensitivity = settings.sensitivity.coerceIn(0.1f, 1.0f)
 
-        // Compute adaptive thresholds from calibration + sensitivity slider.
-        // Higher sensitivity -> easier to trigger (higher EAR threshold, lower blendshape threshold).
+        // Adaptive thresholds tuned so looking downward (~0.45-0.55 blendshape) stays OPEN.
+        // At default sensitivity=0.40: bsThreshold ≈ 0.68, earThreshold ≈ 0.20.
         val earSpan = (settings.calibratedOpenEar - settings.calibratedClosedEar).coerceAtLeast(0.08f)
-        val earThreshold = settings.calibratedClosedEar + earSpan * (0.30f + sensitivity * 0.32f)
+        val earThreshold = settings.calibratedClosedEar + earSpan * (0.22f + sensitivity * 0.26f)
 
-        val bsSpan = (settings.calibratedClosedBlendshape - settings.calibratedOpenBlendshape).coerceAtLeast(0.25f)
-        val bsThreshold = settings.calibratedOpenBlendshape + bsSpan * (0.76f - sensitivity * 0.36f)
+        val bsSpan = (settings.calibratedClosedBlendshape - settings.calibratedOpenBlendshape).coerceAtLeast(0.30f)
+        val bsThreshold = (settings.calibratedOpenBlendshape + bsSpan * (0.88f - sensitivity * 0.30f))
+            .coerceIn(0.45f, 0.85f)
 
-        // Determine per-eye closed state by fusing blendshape score & EAR.
-        // Anti-false-blink requires stronger agreement when enabled.
         val leftClosed = isEyeClosed(
             ear = sample.leftEar,
             blendshape = sample.leftBlinkScore,
@@ -90,13 +88,20 @@ class EyeBlinkStateMachine {
             strict = settings.antiFalseBlinkEnabled
         )
 
-        // Slowly adapt open-eye EAR baseline when both eyes are clearly open
-        if (!leftClosed && !rightClosed && sample.leftEar > earThreshold * 1.15f && sample.rightEar > earThreshold * 1.15f) {
-            smoothedLeftOpenEar = smoothedLeftOpenEar?.let { it * 0.96f + sample.leftEar * 0.04f } ?: sample.leftEar
-            smoothedRightOpenEar = smoothedRightOpenEar?.let { it * 0.96f + sample.rightEar * 0.04f } ?: sample.rightEar
+        val eyesClearlyOpen = !leftClosed && !rightClosed &&
+            sample.leftBlinkScore < (bsThreshold * 0.65f) &&
+            sample.rightBlinkScore < (bsThreshold * 0.65f)
+
+        if (eyesClearlyOpen) {
+            if (openStableSinceMs == null) openStableSinceMs = now
+        } else if (bothClosedStartMs == null && leftWinkStartMs == null && rightWinkStartMs == null) {
+            // Eyes drifting half-closed (squinting/looking down) -> don't arm a new blink
+            if (settings.antiFalseBlinkEnabled) {
+                openStableSinceMs = null
+            }
         }
 
-        // Flush a pending single blink if the double-blink window expired
+        // Flush pending single blink if double-blink window expired
         var emittedGesture: EyeGesture? = null
         var filtered = false
         val pendingRelease = pendingSingleBlinkReleaseMs
@@ -111,27 +116,33 @@ class EyeBlinkStateMachine {
         }
 
         val effectiveMinBlinkMs = if (settings.antiFalseBlinkEnabled) {
-            settings.minBlinkMs.coerceAtLeast(110L)
+            settings.minBlinkMs.coerceAtLeast(180L)
         } else {
-            (settings.minBlinkMs * 0.7f).toLong().coerceAtLeast(60L)
+            (settings.minBlinkMs * 0.7f).toLong().coerceAtLeast(80L)
         }
 
         // Case 1: Both eyes closed
         if (leftClosed && rightClosed) {
-            // Reset single-eye wink trackers
             leftWinkStartMs = null
             rightWinkStartMs = null
             leftWinkFired = false
             rightWinkFired = false
 
-            val start = bothClosedStartMs ?: now.also {
-                bothClosedStartMs = it
+            val start = bothClosedStartMs ?: run {
+                // In strict anti-false-blink mode, only start tracking a deliberate blink if we've seen
+                // open eyes recently (allows double-blink second tap inside window too).
+                val isSecondBlink = pendingSingleBlinkReleaseMs != null
+                val hadCleanOpen = openStableSinceMs != null && (now - openStableSinceMs!! >= 120L)
+                if (settings.antiFalseBlinkEnabled && !isSecondBlink && !hadCleanOpen && lastGestureTimeMs > 0L) {
+                    return EyeStepResult(isLeftClosed = true, isRightClosed = true, falseBlinkFiltered = true)
+                }
+                bothClosedStartMs = now
                 longClosureFired = false
                 longBlinkFired = false
+                now
             }
-            val duration = now - start
 
-            // Long eye closure (pause/resume scrolling)
+            val duration = now - start
             if (duration >= settings.longClosureMs && !longClosureFired) {
                 longClosureFired = true
                 longBlinkFired = true
@@ -146,7 +157,6 @@ class EyeBlinkStateMachine {
                 !longBlinkFired &&
                 !settings.enabledGestures.contains(EyeGesture.LONG_CLOSURE)
             ) {
-                // Only fire LONG_BLINK mid-closure if LONG_CLOSURE isn't waiting for release differentiation
                 longBlinkFired = true
                 pendingSingleBlinkReleaseMs = null
                 if (canFire(now, settings.gestureCooldownMs)) {
@@ -167,11 +177,11 @@ class EyeBlinkStateMachine {
         if (prevBothStart != null && !leftClosed && !rightClosed) {
             val duration = now - prevBothStart
             bothClosedStartMs = null
+            openStableSinceMs = now
 
             if (!longClosureFired && !longBlinkFired) {
                 when {
                     duration < effectiveMinBlinkMs -> {
-                        // Too brief -> natural involuntary blink or noise
                         falseBlinksFilteredCount++
                         filtered = true
                     }
@@ -186,21 +196,17 @@ class EyeBlinkStateMachine {
 
                     duration <= settings.intentionalBlinkMaxMs -> {
                         if (pendingSingleBlinkReleaseMs != null) {
-                            // Second intentional blink inside window -> DOUBLE_BLINK
                             pendingSingleBlinkReleaseMs = null
                             if (canFire(now, settings.gestureCooldownMs)) {
                                 emittedGesture = EyeGesture.DOUBLE_BLINK
                                 lastGestureTimeMs = now
                             }
                         } else {
-                            // Wait for double-blink window before firing single blink
                             pendingSingleBlinkReleaseMs = now
                         }
                     }
 
                     else -> {
-                        // Ambiguous mid-length closure between intentionalBlinkMaxMs and longBlinkMs
-                        // Treat as natural/slow blink if anti-false-blink is enabled, otherwise single blink
                         if (settings.antiFalseBlinkEnabled) {
                             falseBlinksFilteredCount++
                             filtered = true
@@ -215,8 +221,8 @@ class EyeBlinkStateMachine {
             longBlinkFired = false
         }
 
-        // Case 3: Left wink only (left closed, right clearly open)
-        val winkHoldMs = (effectiveMinBlinkMs * 1.45f).toLong().coerceIn(180L, 420L)
+        // Case 3: Left wink only
+        val winkHoldMs = (effectiveMinBlinkMs * 1.40f).toLong().coerceIn(220L, 500L)
         if (leftClosed && !rightClosed) {
             rightWinkStartMs = null
             rightWinkFired = false
@@ -224,7 +230,7 @@ class EyeBlinkStateMachine {
                 leftWinkStartMs = it
                 leftWinkFired = false
             }
-            val rightClearlyOpen = sample.rightBlinkScore < (bsThreshold * 0.65f)
+            val rightClearlyOpen = sample.rightBlinkScore < (bsThreshold * 0.55f)
             if (now - start >= winkHoldMs && !leftWinkFired && (!settings.antiFalseBlinkEnabled || rightClearlyOpen)) {
                 leftWinkFired = true
                 pendingSingleBlinkReleaseMs = null
@@ -238,7 +244,7 @@ class EyeBlinkStateMachine {
             leftWinkFired = false
         }
 
-        // Case 4: Right wink only (right closed, left clearly open)
+        // Case 4: Right wink only
         if (rightClosed && !leftClosed) {
             leftWinkStartMs = null
             leftWinkFired = false
@@ -246,7 +252,7 @@ class EyeBlinkStateMachine {
                 rightWinkStartMs = it
                 rightWinkFired = false
             }
-            val leftClearlyOpen = sample.leftBlinkScore < (bsThreshold * 0.65f)
+            val leftClearlyOpen = sample.leftBlinkScore < (bsThreshold * 0.55f)
             if (now - start >= winkHoldMs && !rightWinkFired && (!settings.antiFalseBlinkEnabled || leftClearlyOpen)) {
                 rightWinkFired = true
                 pendingSingleBlinkReleaseMs = null
@@ -278,8 +284,8 @@ class EyeBlinkStateMachine {
         val earSaysClosed = ear in 0.001f..earThreshold
         val bsSaysClosed = blendshape >= bsThreshold
         return if (strict) {
-            // Require blendshape confidence OR clear agreement of both signals
-            bsSaysClosed && (earSaysClosed || blendshape >= (bsThreshold + 0.14f).coerceAtMost(0.92f))
+            // Require strong agreement between EAR AND blendshape (or unambiguous full shut >= 0.88)
+            (bsSaysClosed && earSaysClosed) || blendshape >= 0.88f
         } else {
             bsSaysClosed || earSaysClosed
         }
@@ -290,11 +296,6 @@ class EyeBlinkStateMachine {
     }
 
     companion object {
-        /**
-         * Standard 6-point Eye Aspect Ratio (Soukupová & Čech):
-         * p0 = outer corner, p1 = upper-outer, p2 = upper-inner,
-         * p3 = inner corner, p4 = lower-inner, p5 = lower-outer
-         */
         fun computeEar(pts: List<NormalizedPoint>): Float {
             if (pts.size < 6) return 0f
             val v1 = dist(pts[1], pts[5])

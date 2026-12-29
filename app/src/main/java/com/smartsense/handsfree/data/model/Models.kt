@@ -121,18 +121,18 @@ data class NormalizedPoint(val x: Float, val y: Float)
 
 data class EyeSettings(
     val enabled: Boolean = false,
-    val sensitivity: Float = 0.50f,            // 0.1 (strict) .. 1.0 (sensitive)
-    val minBlinkMs: Long = 170L,               // Reject micro-twitches / natural rapid blinks
-    val intentionalBlinkMaxMs: Long = 480L,    // Single/double blink max duration
-    val doubleBlinkWindowMs: Long = 520L,      // Gap between 1st and 2nd blink
-    val longBlinkMs: Long = 700L,              // Configurable long blink threshold
-    val longClosureMs: Long = 1800L,           // Pause/resume long eye closure
-    val gestureCooldownMs: Long = 800L,        // Delay between eye gestures
+    val sensitivity: Float = 0.40f,            // 0.1 (strict) .. 1.0 (sensitive)
+    val minBlinkMs: Long = 240L,               // Reject natural involuntary blinks (100-220ms)
+    val intentionalBlinkMaxMs: Long = 550L,    // Intentional single/double blink max duration
+    val doubleBlinkWindowMs: Long = 580L,      // Gap between 1st and 2nd blink
+    val longBlinkMs: Long = 800L,              // Configurable long blink threshold
+    val longClosureMs: Long = 1900L,           // Pause/resume long eye closure
+    val gestureCooldownMs: Long = 1300L,       // Delay between eye gestures (prevents scroll spam)
     val antiFalseBlinkEnabled: Boolean = true,
     val calibratedOpenEar: Float = 0.31f,
     val calibratedClosedEar: Float = 0.14f,
     val calibratedOpenBlendshape: Float = 0.10f,
-    val calibratedClosedBlendshape: Float = 0.72f,
+    val calibratedClosedBlendshape: Float = 0.78f,
     val isCalibrated: Boolean = false,
     val enabledGestures: Set<EyeGesture> = EyeGesture.entries.toSet(),
     val actionMap: Map<EyeGesture, ControlAction> = EyeGesture.entries.associateWith { it.defaultAction }
@@ -140,11 +140,11 @@ data class EyeSettings(
 
 data class HandSettings(
     val enabled: Boolean = false,
-    val sensitivity: Float = 0.6f,             // 0.1 .. 1.0
-    val minConfidence: Float = 0.62f,          // MediaPipe detection confidence
-    val activationDelayMs: Long = 420L,        // Hold duration before static gesture fires
-    val gestureCooldownMs: Long = 800L,        // Delay between triggers
-    val swipeThreshold: Float = 0.13f,         // Normalized displacement for swipe
+    val sensitivity: Float = 0.55f,            // 0.1 .. 1.0
+    val minConfidence: Float = 0.68f,          // MediaPipe detection confidence
+    val activationDelayMs: Long = 480L,        // Hold duration before static gesture fires
+    val gestureCooldownMs: Long = 1000L,       // Delay between triggers
+    val swipeThreshold: Float = 0.15f,         // Normalized displacement for swipe
     val detectLeftHand: Boolean = true,
     val detectRightHand: Boolean = true,
     val antiAccidentalEnabled: Boolean = true,
@@ -156,9 +156,10 @@ data class HandSettings(
 
 data class EarphoneSettings(
     val enabled: Boolean = false,
-    val multiTapWindowMs: Long = 420L,
+    val multiTapWindowMs: Long = 450L,
     val longPressMs: Long = 650L,
     val trackVolumeKeys: Boolean = true,
+    val keepButtonFocus: Boolean = true,       // Hold MediaSession/AudioFocus so BT TWS buttons route here
     val enabledButtons: Set<EarphoneButton> = EarphoneButton.entries.toSet(),
     val actionMap: Map<EarphoneButton, ControlAction> = EarphoneButton.entries.associateWith { it.defaultAction }
 )
@@ -198,17 +199,22 @@ data class ScrollSettings(
     val direction: ScrollDirection = ScrollDirection.DOWN,
     val restrictToSelectedApps: Boolean = true,
     val allowedPackages: Set<String> = PerAppScrollProfile.defaultAllowedPackages,
-    val maxAutoScrollMinutes: Int = 10,
+    val maxAutoScrollMinutes: Int = 5,
     val pauseOnScreenOff: Boolean = true,
     val perAppProfiles: List<PerAppScrollProfile> = PerAppScrollProfile.defaults
 ) {
     val speedPreset: ScrollSpeedPreset
         get() = ScrollSpeedPreset.fromFactor(speedFactor)
 
-    fun isPackageAllowed(packageName: String?, ownPackageName: String): Boolean {
+    fun isPackageAllowed(
+        packageName: String?,
+        ownPackageName: String,
+        homePackages: Set<String> = emptySet()
+    ): Boolean {
         if (packageName.isNullOrBlank()) return false
         if (packageName == ownPackageName) return false
-        // Never auto-scroll system UI, lockscreen, or installers
+        if (homePackages.contains(packageName)) return false
+        // Never auto-scroll system UI, lockscreen, or settings
         if (packageName == "com.android.systemui" || packageName == "com.android.settings") return false
         return if (restrictToSelectedApps) {
             allowedPackages.contains(packageName)
@@ -240,7 +246,9 @@ data class EarphoneConnectionState(
     val connectionType: String = "Disconnected",
     val isBluetooth: Boolean = false,
     val isWired: Boolean = false,
+    val mediaFocusActive: Boolean = false,
     val lastButtonLabel: String = "None",
+    val lastRawKeyEvent: String = "No hardware key received yet",
     val lastButtonTimestampMs: Long = 0L,
     val detectedButtons: Set<EarphoneButton> = emptySet()
 )

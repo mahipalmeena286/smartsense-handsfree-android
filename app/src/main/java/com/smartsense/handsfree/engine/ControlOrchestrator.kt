@@ -56,10 +56,19 @@ class ControlOrchestrator(
     val uiState: StateFlow<SmartSenseUiState> = _uiState.asStateFlow()
 
     val priorityEngine = GesturePriorityEngine()
+    private val homePackages: Set<String> = InstalledAppsLoader.loadHomePackages(context)
+
     val floatingIndicator = FloatingIndicatorManager(
         context = context,
         onTapTogglePause = { scrollEngine.toggleStartPauseFromButton() },
-        onTapStop = { stopScrolling() }
+        onTapStop = {
+            // Stop scrolling immediately; if already not continuous-scrolling (eye/hand triggered), stop all modes
+            if (_uiState.value.scrollState == ScrollState.SCROLLING || _uiState.value.scrollState == ScrollState.WAITING_FOR_APP) {
+                stopScrolling()
+            } else {
+                stopAll()
+            }
+        }
     )
 
     val scrollEngine = ScrollEngine(
@@ -85,7 +94,7 @@ class ControlOrchestrator(
         scope.launch {
             settingsRepository.settingsFlow.collect { settings ->
                 _uiState.update { state ->
-                    val allowed = settings.scroll.isPackageAllowed(state.activePackage, context.packageName)
+                    val allowed = settings.scroll.isPackageAllowed(state.activePackage, context.packageName, homePackages)
                     val appSpeed = scrollEngine.effectiveSpeedFactor(state.activePackage)
                     state.copy(
                         settings = settings,
@@ -115,7 +124,7 @@ class ControlOrchestrator(
         val state = _uiState.value
         if (!state.screenOn) return false
         if (state.inCalibrationMode) return false
-        return state.settings.scroll.isPackageAllowed(state.activePackage, context.packageName)
+        return state.settings.scroll.isPackageAllowed(state.activePackage, context.packageName, homePackages)
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -237,7 +246,7 @@ class ControlOrchestrator(
     fun onForegroundPackageChanged(packageName: String?) {
         val label = InstalledAppsLoader.getAppLabel(context, packageName)
         _uiState.update { state ->
-            val allowed = state.settings.scroll.isPackageAllowed(packageName, context.packageName)
+            val allowed = state.settings.scroll.isPackageAllowed(packageName, context.packageName, homePackages)
             state.copy(
                 activePackage = packageName,
                 activeAppName = label,
