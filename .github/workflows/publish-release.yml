@@ -26,14 +26,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" \
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" \
               bin/SmartSense-v1.0.0-debug.apk \
               bin/SmartSense-v1.0.0-release.apk \
               bin/SmartSense-v1.0.0-release.aab \
               --clobber
           else
-            gh release create "$TAG" \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
               bin/SmartSense-v1.0.0-debug.apk \
               bin/SmartSense-v1.0.0-release.apk \
               bin/SmartSense-v1.0.0-release.aab \
