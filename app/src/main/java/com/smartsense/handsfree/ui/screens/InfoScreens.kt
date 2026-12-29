@@ -15,9 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BackHand
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Security
@@ -108,11 +110,13 @@ fun CalibrateHubScreen(
 fun SettingsHubScreen(
     state: SmartSenseUiState,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenTargetApps: () -> Unit,
     onOpenScrollSettings: () -> Unit,
     onOpenGestureCustomization: () -> Unit,
     onOpenEarphoneConfig: () -> Unit,
     onOpenPermissions: () -> Unit,
-    onOpenPrivacy: () -> Unit
+    onOpenPrivacy: () -> Unit,
+    onOpenAbout: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -148,7 +152,7 @@ fun SettingsHubScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Floating Status Indicator", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("Show compact pill when camera tracking or scrolling is active", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Show compact pill with Pause & Stop buttons over other apps", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = state.settings.priority.showFloatingIndicator,
@@ -172,11 +176,13 @@ fun SettingsHubScreen(
             }
         }
 
-        NavTileCard(Icons.Rounded.Speed, SmartSenseColors.CyanGlow, "Scroll Settings", "Speed presets, direction & per-app rules", onOpenScrollSettings)
+        NavTileCard(Icons.Rounded.Apps, SmartSenseColors.CyanGlow, "Target Apps", "Select Instagram, YouTube, Chrome & more", onOpenTargetApps)
+        NavTileCard(Icons.Rounded.Speed, SmartSenseColors.ElectricBlue, "Scroll Settings", "Speed presets, safety timer & screen-off pause", onOpenScrollSettings)
         NavTileCard(Icons.Rounded.Tune, SmartSenseColors.VioletBright, "Gesture Customization", "Priority order, conflict guard & remapping", onOpenGestureCustomization)
         NavTileCard(Icons.Rounded.Headphones, SmartSenseColors.EmeraldMid, "Earphone Configuration", "Headset detection & custom button mapping", onOpenEarphoneConfig)
         NavTileCard(Icons.Rounded.Security, SmartSenseColors.AmberWarn, "Permissions Setup", "Accessibility, Camera, Bluetooth & Battery", onOpenPermissions)
         NavTileCard(Icons.Rounded.Lock, SmartSenseColors.NeonGreen, "Privacy & Data", "100% on-device processing controls", onOpenPrivacy)
+        NavTileCard(Icons.Rounded.Info, SmartSenseColors.CyanGlow, "About SmartSense", "Version, AI architecture & limitations", onOpenAbout)
 
         Spacer(Modifier.height(10.dp))
     }

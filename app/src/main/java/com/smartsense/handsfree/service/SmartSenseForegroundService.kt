@@ -5,8 +5,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -25,17 +27,40 @@ import kotlinx.coroutines.launch
 
 /**
  * Foreground Service hosting the on-device CameraX + MediaPipe pipeline,
- * EarphoneController MediaSession, and Smart Scrolling Engine across apps.
+ * EarphoneController MediaSession, screen-state safety listener, and Smart Scrolling Engine.
  */
 class SmartSenseForegroundService : LifecycleService() {
 
     private var cameraManager: CameraTrackingManager? = null
     private var isStartedForeground = false
+    private var lastNeedEye = false
+    private var lastNeedHand = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val orchestrator = SmartSenseApp.instance.orchestrator
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    orchestrator.onScreenStateChanged(false)
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    orchestrator.onScreenStateChanged(true)
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         val orchestrator = SmartSenseApp.instance.orchestrator
+
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(this, screenReceiver, screenFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         cameraManager = CameraTrackingManager(
             context = this,
@@ -59,14 +84,20 @@ class SmartSenseForegroundService : LifecycleService() {
                     Manifest.permission.CAMERA
                 ) == PackageManager.PERMISSION_GRANTED
 
-                val needEye = state.settings.eye.enabled && hasCameraPerm
-                val needHand = state.settings.hand.enabled && hasCameraPerm
+                // Yield camera completely when calibration screen is open or screen is off!
+                val allowBgCamera = hasCameraPerm && state.screenOn && !state.inCalibrationMode
+                val needEye = state.settings.eye.enabled && allowBgCamera
+                val needHand = state.settings.hand.enabled && allowBgCamera
 
-                cameraManager?.updateRequirements(
-                    lifecycleOwner = this@SmartSenseForegroundService,
-                    needEye = needEye,
-                    needHand = needHand
-                )
+                if (needEye != lastNeedEye || needHand != lastNeedHand) {
+                    lastNeedEye = needEye
+                    lastNeedHand = needHand
+                    cameraManager?.updateRequirements(
+                        lifecycleOwner = this@SmartSenseForegroundService,
+                        needEye = needEye,
+                        needHand = needHand
+                    )
+                }
 
                 if (state.settings.earphone.enabled) {
                     orchestrator.earphoneController.start()
@@ -88,6 +119,8 @@ class SmartSenseForegroundService : LifecycleService() {
                 orchestrator.scrollEngine.stop()
                 orchestrator.earphoneController.stop()
                 cameraManager?.stop()
+                lastNeedEye = false
+                lastNeedHand = false
                 orchestrator.setServiceRunning(false)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -95,7 +128,7 @@ class SmartSenseForegroundService : LifecycleService() {
             }
 
             ACTION_TOGGLE_SCROLL -> {
-                orchestrator.scrollEngine.togglePauseResume()
+                orchestrator.scrollEngine.toggleStartPauseFromButton()
             }
 
             ACTION_MEDIA_BUTTON -> {
@@ -155,7 +188,8 @@ class SmartSenseForegroundService : LifecycleService() {
 
     private fun syncSubsystems() {
         val orchestrator = SmartSenseApp.instance.orchestrator
-        val s = orchestrator.uiState.value.settings
+        val state = orchestrator.uiState.value
+        val s = state.settings
         val hasCameraPerm = ContextCompat.checkSelfPermission(
             this, Manifest.permission.CAMERA
         ) == PackageManager.PERMISSION_GRANTED
@@ -166,10 +200,16 @@ class SmartSenseForegroundService : LifecycleService() {
             orchestrator.earphoneController.stop()
         }
 
+        val allowBgCamera = hasCameraPerm && state.screenOn && !state.inCalibrationMode
+        val needEye = s.eye.enabled && allowBgCamera
+        val needHand = s.hand.enabled && allowBgCamera
+        lastNeedEye = needEye
+        lastNeedHand = needHand
+
         cameraManager?.updateRequirements(
             lifecycleOwner = this,
-            needEye = s.eye.enabled && hasCameraPerm,
-            needHand = s.hand.enabled && hasCameraPerm
+            needEye = needEye,
+            needHand = needHand
         )
         updateNotification()
     }
@@ -187,10 +227,11 @@ class SmartSenseForegroundService : LifecycleService() {
             if (state.settings.earphone.enabled) add("Earphone")
             if (state.settings.hand.enabled) add("Finger")
         }
-        val title = if (state.cameraActive) {
-            "SmartSense • Camera Active (On-Device)"
-        } else {
-            "SmartSense Hands-Free Active"
+        val title = when {
+            state.scrollState == ScrollState.SCROLLING -> "SmartSense • Scrolling ${state.activeAppName ?: "app"}"
+            state.scrollState == ScrollState.WAITING_FOR_APP -> "SmartSense • Open a selected app"
+            state.cameraActive -> "SmartSense • Camera Active (On-Device)"
+            else -> "SmartSense Hands-Free Active"
         }
         val text = buildString {
             append(if (activeModes.isEmpty()) "Standby" else activeModes.joinToString(" + "))
@@ -216,7 +257,11 @@ class SmartSenseForegroundService : LifecycleService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val toggleLabel = if (state.scrollState == ScrollState.SCROLLING) "Pause" else "Scroll"
+        val toggleLabel = if (state.scrollState == ScrollState.SCROLLING || state.scrollState == ScrollState.WAITING_FOR_APP) {
+            "Pause"
+        } else {
+            "Scroll"
+        }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_smartsense)
@@ -248,8 +293,11 @@ class SmartSenseForegroundService : LifecycleService() {
 
     override fun onDestroy() {
         isStartedForeground = false
+        runCatching { unregisterReceiver(screenReceiver) }
         cameraManager?.release()
         cameraManager = null
+        lastNeedEye = false
+        lastNeedHand = false
         runCatching {
             val orchestrator = SmartSenseApp.instance.orchestrator
             orchestrator.earphoneController.stop()

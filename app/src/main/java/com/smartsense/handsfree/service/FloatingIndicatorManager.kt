@@ -18,48 +18,51 @@ import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * Displays a compact draggable floating pill indicator over other apps when eye tracking,
- * hand tracking, or continuous scrolling is active (requires SYSTEM_ALERT_WINDOW permission).
+ * Compact draggable floating control pill shown over other apps.
+ * Includes live tracking status, a one-tap Pause/Resume toggle, and a bright red Stop button
+ * so the user can always halt scrolling immediately from inside any app.
  */
 class FloatingIndicatorManager(
     private val context: Context,
-    private val onTapToggle: () -> Unit
+    private val onTapTogglePause: () -> Unit,
+    private val onTapStop: () -> Unit
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var containerView: LinearLayout? = null
     private var labelView: TextView? = null
-    private var params: WindowManager.LayoutParams? = null
+    private var toggleBtnView: TextView? = null
+    private var dotView: View? = null
     private var isShowing = false
 
-    fun show(text: String) {
+    fun show(text: String, isScrolling: Boolean) {
         if (!Settings.canDrawOverlays(context)) return
         mainHandler.post {
             if (isShowing) {
-                labelView?.text = text
+                applyState(text, isScrolling)
                 return@post
             }
             val density = context.resources.displayMetrics.density
             val root = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                val hPad = (12 * density).toInt()
-                val vPad = (7 * density).toInt()
+                val hPad = (10 * density).toInt()
+                val vPad = (6 * density).toInt()
                 setPadding(hPad, vPad, hPad, vPad)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 24 * density
-                    setColor(Color.parseColor("#E60B1830"))
+                    setColor(Color.parseColor("#EB0B1830"))
                     setStroke((1.5f * density).toInt(), Color.parseColor("#18E076"))
                 }
-                elevation = 8 * density
+                elevation = 10 * density
             }
 
             val dot = View(context).apply {
                 val size = (8 * density).toInt()
                 layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                    marginEnd = (7 * density).toInt()
+                    marginEnd = (6 * density).toInt()
                 }
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -72,10 +75,43 @@ class FloatingIndicatorManager(
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 paint.isFakeBoldText = true
+                setPadding(0, 0, (8 * density).toInt(), 0)
+            }
+
+            val toggleBtn = TextView(context).apply {
+                this.text = if (isScrolling) "⏸" else "▶"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                gravity = Gravity.CENTER
+                val sz = (26 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
+                    marginEnd = (5 * density).toInt()
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#1976FF"))
+                }
+                setOnClickListener { onTapTogglePause() }
+            }
+
+            val stopBtn = TextView(context).apply {
+                this.text = "■"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                gravity = Gravity.CENTER
+                val sz = (26 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(sz, sz)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#FF4550"))
+                }
+                setOnClickListener { onTapStop() }
             }
 
             root.addView(dot)
             root.addView(tv)
+            root.addView(toggleBtn)
+            root.addView(stopBtn)
 
             val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -93,25 +129,30 @@ class FloatingIndicatorManager(
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.END
-                x = (16 * density).toInt()
-                y = (110 * density).toInt()
+                x = (14 * density).toInt()
+                y = (120 * density).toInt()
             }
 
-            attachDragListener(root, lp)
+            attachDragListener(tv, root, lp)
 
             runCatching {
                 windowManager.addView(root, lp)
                 containerView = root
                 labelView = tv
-                params = lp
+                toggleBtnView = toggleBtn
+                dotView = dot
                 isShowing = true
+                applyState(text, isScrolling)
             }
         }
     }
 
-    fun updateStatus(text: String) {
-        if (!isShowing) return
-        mainHandler.post { labelView?.text = text }
+    private fun applyState(text: String, isScrolling: Boolean) {
+        labelView?.text = text
+        toggleBtnView?.text = if (isScrolling) "⏸" else "▶"
+        (dotView?.background as? GradientDrawable)?.setColor(
+            Color.parseColor(if (isScrolling) "#18E076" else "#FFB52E")
+        )
     }
 
     fun hide() {
@@ -122,19 +163,20 @@ class FloatingIndicatorManager(
             }
             containerView = null
             labelView = null
-            params = null
+            toggleBtnView = null
+            dotView = null
             isShowing = false
         }
     }
 
-    private fun attachDragListener(view: View, lp: WindowManager.LayoutParams) {
+    private fun attachDragListener(handle: View, root: View, lp: WindowManager.LayoutParams) {
         var initialX = 0
         var initialY = 0
         var initialTouchX = 0f
         var initialTouchY = 0f
         var moved = false
 
-        view.setOnTouchListener { _, event ->
+        handle.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = lp.x
@@ -151,13 +193,13 @@ class FloatingIndicatorManager(
                     if (abs(dx) > 6 || abs(dy) > 6) moved = true
                     lp.x = initialX + dx
                     lp.y = initialY + dy
-                    runCatching { windowManager.updateViewLayout(view, lp) }
+                    runCatching { windowManager.updateViewLayout(root, lp) }
                     true
                 }
 
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
-                        onTapToggle()
+                        onTapTogglePause()
                     }
                     true
                 }

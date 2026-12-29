@@ -61,6 +61,7 @@ fun EyeCalibrationScreen(
     state: SmartSenseUiState,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onLocalEyeTelemetry: (EyeTelemetry) -> Unit,
+    onCalibrationModeChanged: (Boolean) -> Unit,
     onRequestCameraPermission: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -99,8 +100,10 @@ fun EyeCalibrationScreen(
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
 
     DisposableEffect(Unit) {
+        onCalibrationModeChanged(true)
         onDispose {
             localCameraManager.release()
+            onCalibrationModeChanged(false)
         }
     }
 

@@ -106,22 +106,28 @@ enum class AppThemeMode(val label: String) {
 
 enum class ScrollState(val label: String) {
     IDLE("Ready"),
+    WAITING_FOR_APP("Waiting for App"),
     SCROLLING("Scrolling"),
     PAUSED("Paused"),
     STOPPED("Stopped")
 }
 
+data class InstalledAppInfo(
+    val packageName: String,
+    val label: String
+)
+
 data class NormalizedPoint(val x: Float, val y: Float)
 
 data class EyeSettings(
     val enabled: Boolean = false,
-    val sensitivity: Float = 0.55f,            // 0.1 (strict) .. 1.0 (sensitive)
-    val minBlinkMs: Long = 130L,               // Reject micro-twitches / natural rapid blinks
-    val intentionalBlinkMaxMs: Long = 450L,    // Single/double blink max duration
+    val sensitivity: Float = 0.50f,            // 0.1 (strict) .. 1.0 (sensitive)
+    val minBlinkMs: Long = 170L,               // Reject micro-twitches / natural rapid blinks
+    val intentionalBlinkMaxMs: Long = 480L,    // Single/double blink max duration
     val doubleBlinkWindowMs: Long = 520L,      // Gap between 1st and 2nd blink
-    val longBlinkMs: Long = 650L,              // Configurable long blink threshold
-    val longClosureMs: Long = 1400L,           // Pause/resume long eye closure
-    val gestureCooldownMs: Long = 650L,        // Delay between eye gestures
+    val longBlinkMs: Long = 700L,              // Configurable long blink threshold
+    val longClosureMs: Long = 1800L,           // Pause/resume long eye closure
+    val gestureCooldownMs: Long = 800L,        // Delay between eye gestures
     val antiFalseBlinkEnabled: Boolean = true,
     val calibratedOpenEar: Float = 0.31f,
     val calibratedClosedEar: Float = 0.14f,
@@ -135,9 +141,9 @@ data class EyeSettings(
 data class HandSettings(
     val enabled: Boolean = false,
     val sensitivity: Float = 0.6f,             // 0.1 .. 1.0
-    val minConfidence: Float = 0.60f,          // MediaPipe detection confidence
-    val activationDelayMs: Long = 380L,        // Hold duration before static gesture fires
-    val gestureCooldownMs: Long = 700L,        // Delay between triggers
+    val minConfidence: Float = 0.62f,          // MediaPipe detection confidence
+    val activationDelayMs: Long = 420L,        // Hold duration before static gesture fires
+    val gestureCooldownMs: Long = 800L,        // Delay between triggers
     val swipeThreshold: Float = 0.13f,         // Normalized displacement for swipe
     val detectLeftHand: Boolean = true,
     val detectRightHand: Boolean = true,
@@ -164,6 +170,16 @@ data class PerAppScrollProfile(
     val enabled: Boolean = true
 ) {
     companion object {
+        val defaultAllowedPackages: Set<String> = setOf(
+            "com.google.android.youtube",
+            "com.instagram.android",
+            "com.facebook.katana",
+            "com.android.chrome",
+            "org.mozilla.firefox",
+            "com.microsoft.emmx",
+            "com.adobe.reader"
+        )
+
         val defaults: List<PerAppScrollProfile> = listOf(
             PerAppScrollProfile("com.google.android.youtube", "YouTube", 0.55f),
             PerAppScrollProfile("com.instagram.android", "Instagram", 0.60f),
@@ -177,18 +193,34 @@ data class PerAppScrollProfile(
 
 data class ScrollSettings(
     val continuousEnabled: Boolean = false,
-    val speedFactor: Float = 0.60f,            // 0.1 .. 1.0
+    val speedFactor: Float = 0.50f,            // 0.1 .. 1.0
     val smoothAcceleration: Boolean = true,
     val direction: ScrollDirection = ScrollDirection.DOWN,
+    val restrictToSelectedApps: Boolean = true,
+    val allowedPackages: Set<String> = PerAppScrollProfile.defaultAllowedPackages,
+    val maxAutoScrollMinutes: Int = 10,
+    val pauseOnScreenOff: Boolean = true,
     val perAppProfiles: List<PerAppScrollProfile> = PerAppScrollProfile.defaults
 ) {
     val speedPreset: ScrollSpeedPreset
         get() = ScrollSpeedPreset.fromFactor(speedFactor)
+
+    fun isPackageAllowed(packageName: String?, ownPackageName: String): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        if (packageName == ownPackageName) return false
+        // Never auto-scroll system UI, lockscreen, or installers
+        if (packageName == "com.android.systemui" || packageName == "com.android.settings") return false
+        return if (restrictToSelectedApps) {
+            allowedPackages.contains(packageName)
+        } else {
+            true
+        }
+    }
 }
 
 data class PrioritySettings(
     val order: List<ControlMode> = listOf(ControlMode.EARPHONE, ControlMode.FINGER, ControlMode.EYE),
-    val conflictGuardMs: Long = 450L,
+    val conflictGuardMs: Long = 500L,
     val showFloatingIndicator: Boolean = true,
     val hapticFeedback: Boolean = true
 )
@@ -268,9 +300,13 @@ data class SmartSenseUiState(
     val serviceRunning: Boolean = false,
     val cameraActive: Boolean = false,
     val cameraError: String? = null,
+    val inCalibrationMode: Boolean = false,
+    val screenOn: Boolean = true,
     val scrollState: ScrollState = ScrollState.IDLE,
     val activePackage: String? = null,
-    val activeAppSpeedFactor: Float = 0.60f,
+    val activeAppName: String? = null,
+    val isCurrentAppAllowed: Boolean = false,
+    val activeAppSpeedFactor: Float = 0.50f,
     val earphoneState: EarphoneConnectionState = EarphoneConnectionState(),
     val eyeTelemetry: EyeTelemetry = EyeTelemetry(),
     val handTelemetry: HandTelemetry = HandTelemetry(),

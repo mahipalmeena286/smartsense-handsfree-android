@@ -149,6 +149,46 @@ fun ScrollSettingsScreen(
                 }
             }
 
+            SectionCard(title = "Safety Controls (Prevent Runaway Scroll)") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Only Scroll Selected Apps", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${scroll.allowedPackages.size} app(s) enabled. Auto-stops in other apps.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = scroll.restrictToSelectedApps,
+                        onCheckedChange = { v -> onUpdateSettings { s -> s.copy(scroll = s.scroll.copy(restrictToSelectedApps = v)) } }
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Pause When Screen Turns Off", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Stops scrolling immediately when you lock your phone", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = scroll.pauseOnScreenOff,
+                        onCheckedChange = { v -> onUpdateSettings { s -> s.copy(scroll = s.scroll.copy(pauseOnScreenOff = v)) } }
+                    )
+                }
+                SliderRow(
+                    title = "Auto-Stop Safety Timer",
+                    valueLabel = "${scroll.maxAutoScrollMinutes} min",
+                    value = scroll.maxAutoScrollMinutes.toFloat(),
+                    range = 1f..60f
+                ) { v ->
+                    onUpdateSettings { s -> s.copy(scroll = s.scroll.copy(maxAutoScrollMinutes = v.toInt().coerceIn(1, 60))) }
+                }
+            }
+
             SectionCard(title = "Per-App Scrolling Speeds") {
                 Text(
                     "Detected via AccessibilityService when you switch apps so PDFs scroll gently while feeds scroll smoothly.",

@@ -30,13 +30,20 @@ class SmartSenseAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val pkg = event.packageName?.toString()
-            if (!pkg.isNullOrBlank() && pkg != packageName) {
-                runCatching {
-                    SmartSenseApp.instance.orchestrator.onForegroundPackageChanged(pkg)
-                }
+            val pkg = event.packageName?.toString() ?: return
+            // Ignore soft keyboards so active target app doesn't flicker while typing
+            if (isIgnoredKeyboardPackage(pkg)) return
+            runCatching {
+                SmartSenseApp.instance.orchestrator.onForegroundPackageChanged(pkg)
             }
         }
+    }
+
+    private fun isIgnoredKeyboardPackage(pkg: String): Boolean {
+        return pkg.contains("inputmethod", ignoreCase = true) ||
+            pkg.contains("gboard", ignoreCase = true) ||
+            pkg.contains("swiftkey", ignoreCase = true) ||
+            pkg == "com.android.vending.billing"
     }
 
     override fun onInterrupt() {
@@ -54,6 +61,9 @@ class SmartSenseAccessibilityService : AccessibilityService() {
         distanceRatio: Float,
         durationMs: Long
     ) {
+        val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        if (pm != null && !pm.isInteractive) return
+
         val dm = resources.displayMetrics
         val width = dm.widthPixels.toFloat()
         val height = dm.heightPixels.toFloat()
@@ -89,7 +99,8 @@ class SmartSenseAccessibilityService : AccessibilityService() {
 
         val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCancelled(gestureDescription: GestureDescription?) {
-                fallbackNodeScroll(direction)
+                // Do NOT fallback-scroll when cancelled by user touch or app switch; let the user stay in control.
+                Log.d(TAG, "Scroll gesture cancelled (user touch or transition)")
             }
         }, null)
 

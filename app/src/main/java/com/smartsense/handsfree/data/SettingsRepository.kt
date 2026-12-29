@@ -83,6 +83,10 @@ class SettingsRepository(private val context: Context) {
         val SCROLL_SPEED_FACTOR = floatPreferencesKey("scroll_speed_factor")
         val SCROLL_SMOOTH_ACCEL = booleanPreferencesKey("scroll_smooth_accel")
         val SCROLL_DIRECTION = stringPreferencesKey("scroll_direction")
+        val SCROLL_RESTRICT_APPS = booleanPreferencesKey("scroll_restrict_apps")
+        val SCROLL_ALLOWED_PACKAGES = stringPreferencesKey("scroll_allowed_packages")
+        val SCROLL_MAX_MINUTES = longPreferencesKey("scroll_max_minutes")
+        val SCROLL_PAUSE_SCREEN_OFF = booleanPreferencesKey("scroll_pause_screen_off")
         val SCROLL_PER_APP = stringPreferencesKey("scroll_per_app")
 
         // Priority & UX
@@ -100,93 +104,7 @@ class SettingsRepository(private val context: Context) {
                 throw e
             }
         }
-        .map { p ->
-            val eyeEnabledGestures = p[Keys.EYE_ENABLED_GESTURES]
-                ?.split(",")
-                ?.mapNotNull { runCatching { EyeGesture.valueOf(it) }.getOrNull() }
-                ?.toSet()
-                ?: EyeGesture.entries.toSet()
-
-            val handEnabledGestures = p[Keys.HAND_ENABLED_GESTURES]
-                ?.split(",")
-                ?.mapNotNull { runCatching { HandGesture.valueOf(it) }.getOrNull() }
-                ?.toSet()
-                ?: HandGesture.entries.toSet()
-
-            val earEnabledButtons = p[Keys.EAR_ENABLED_BUTTONS]
-                ?.split(",")
-                ?.mapNotNull { runCatching { EarphoneButton.valueOf(it) }.getOrNull() }
-                ?.toSet()
-                ?: EarphoneButton.entries.toSet()
-
-            val priorityOrder = p[Keys.PRIORITY_ORDER]
-                ?.split(",")
-                ?.mapNotNull { runCatching { ControlMode.valueOf(it) }.getOrNull() }
-                ?.takeIf { it.size == ControlMode.entries.size }
-                ?: listOf(ControlMode.EARPHONE, ControlMode.FINGER, ControlMode.EYE)
-
-            AppSettings(
-                themeMode = p[Keys.THEME_MODE]
-                    ?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
-                    ?: AppThemeMode.DARK,
-                eye = EyeSettings(
-                    enabled = p[Keys.EYE_ENABLED] ?: false,
-                    sensitivity = p[Keys.EYE_SENSITIVITY] ?: 0.55f,
-                    minBlinkMs = p[Keys.EYE_MIN_BLINK_MS] ?: 130L,
-                    intentionalBlinkMaxMs = p[Keys.EYE_INTENTIONAL_MAX_MS] ?: 450L,
-                    doubleBlinkWindowMs = p[Keys.EYE_DOUBLE_WINDOW_MS] ?: 520L,
-                    longBlinkMs = p[Keys.EYE_LONG_BLINK_MS] ?: 650L,
-                    longClosureMs = p[Keys.EYE_LONG_CLOSURE_MS] ?: 1400L,
-                    gestureCooldownMs = p[Keys.EYE_COOLDOWN_MS] ?: 650L,
-                    antiFalseBlinkEnabled = p[Keys.EYE_ANTI_FALSE] ?: true,
-                    calibratedOpenEar = p[Keys.EYE_CAL_OPEN_EAR] ?: 0.31f,
-                    calibratedClosedEar = p[Keys.EYE_CAL_CLOSED_EAR] ?: 0.14f,
-                    calibratedOpenBlendshape = p[Keys.EYE_CAL_OPEN_BS] ?: 0.10f,
-                    calibratedClosedBlendshape = p[Keys.EYE_CAL_CLOSED_BS] ?: 0.72f,
-                    isCalibrated = p[Keys.EYE_CALIBRATED] ?: false,
-                    enabledGestures = eyeEnabledGestures,
-                    actionMap = decodeEnumMap(p[Keys.EYE_ACTION_MAP], EyeGesture.entries) { it.defaultAction }
-                ),
-                hand = HandSettings(
-                    enabled = p[Keys.HAND_ENABLED] ?: false,
-                    sensitivity = p[Keys.HAND_SENSITIVITY] ?: 0.6f,
-                    minConfidence = p[Keys.HAND_MIN_CONFIDENCE] ?: 0.60f,
-                    activationDelayMs = p[Keys.HAND_ACTIVATION_DELAY_MS] ?: 380L,
-                    gestureCooldownMs = p[Keys.HAND_COOLDOWN_MS] ?: 700L,
-                    swipeThreshold = p[Keys.HAND_SWIPE_THRESHOLD] ?: 0.13f,
-                    detectLeftHand = p[Keys.HAND_DETECT_LEFT] ?: true,
-                    detectRightHand = p[Keys.HAND_DETECT_RIGHT] ?: true,
-                    antiAccidentalEnabled = p[Keys.HAND_ANTI_ACCIDENTAL] ?: true,
-                    isCalibrated = p[Keys.HAND_CALIBRATED] ?: false,
-                    calibratedScale = p[Keys.HAND_CAL_SCALE] ?: 1.0f,
-                    enabledGestures = handEnabledGestures,
-                    actionMap = decodeEnumMap(p[Keys.HAND_ACTION_MAP], HandGesture.entries) { it.defaultAction }
-                ),
-                earphone = EarphoneSettings(
-                    enabled = p[Keys.EAR_ENABLED] ?: false,
-                    multiTapWindowMs = p[Keys.EAR_MULTITAP_MS] ?: 420L,
-                    longPressMs = p[Keys.EAR_LONG_PRESS_MS] ?: 650L,
-                    trackVolumeKeys = p[Keys.EAR_TRACK_VOLUME] ?: true,
-                    enabledButtons = earEnabledButtons,
-                    actionMap = decodeEnumMap(p[Keys.EAR_ACTION_MAP], EarphoneButton.entries) { it.defaultAction }
-                ),
-                scroll = ScrollSettings(
-                    continuousEnabled = p[Keys.SCROLL_CONTINUOUS] ?: false,
-                    speedFactor = p[Keys.SCROLL_SPEED_FACTOR] ?: 0.60f,
-                    smoothAcceleration = p[Keys.SCROLL_SMOOTH_ACCEL] ?: true,
-                    direction = p[Keys.SCROLL_DIRECTION]
-                        ?.let { runCatching { ScrollDirection.valueOf(it) }.getOrNull() }
-                        ?: ScrollDirection.DOWN,
-                    perAppProfiles = decodePerAppProfiles(p[Keys.SCROLL_PER_APP])
-                ),
-                priority = PrioritySettings(
-                    order = priorityOrder,
-                    conflictGuardMs = p[Keys.CONFLICT_GUARD_MS] ?: 450L,
-                    showFloatingIndicator = p[Keys.SHOW_FLOATING_INDICATOR] ?: true,
-                    hapticFeedback = p[Keys.HAPTIC_FEEDBACK] ?: true
-                )
-            )
-        }
+        .map { p -> decodeSnapshot(p) }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         context.dataStore.edit { p ->
@@ -243,19 +161,26 @@ class SettingsRepository(private val context: Context) {
             ?.takeIf { it.size == ControlMode.entries.size }
             ?: listOf(ControlMode.EARPHONE, ControlMode.FINGER, ControlMode.EYE)
 
+        val allowedPackages = p[Keys.SCROLL_ALLOWED_PACKAGES]
+            ?.let { raw ->
+                if (raw.isBlank()) emptySet()
+                else raw.split(",").filter { it.isNotBlank() }.toSet()
+            }
+            ?: PerAppScrollProfile.defaultAllowedPackages
+
         return AppSettings(
             themeMode = p[Keys.THEME_MODE]
                 ?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
                 ?: AppThemeMode.DARK,
             eye = EyeSettings(
                 enabled = p[Keys.EYE_ENABLED] ?: false,
-                sensitivity = p[Keys.EYE_SENSITIVITY] ?: 0.55f,
-                minBlinkMs = p[Keys.EYE_MIN_BLINK_MS] ?: 130L,
-                intentionalBlinkMaxMs = p[Keys.EYE_INTENTIONAL_MAX_MS] ?: 450L,
+                sensitivity = p[Keys.EYE_SENSITIVITY] ?: 0.50f,
+                minBlinkMs = p[Keys.EYE_MIN_BLINK_MS] ?: 170L,
+                intentionalBlinkMaxMs = p[Keys.EYE_INTENTIONAL_MAX_MS] ?: 480L,
                 doubleBlinkWindowMs = p[Keys.EYE_DOUBLE_WINDOW_MS] ?: 520L,
-                longBlinkMs = p[Keys.EYE_LONG_BLINK_MS] ?: 650L,
-                longClosureMs = p[Keys.EYE_LONG_CLOSURE_MS] ?: 1400L,
-                gestureCooldownMs = p[Keys.EYE_COOLDOWN_MS] ?: 650L,
+                longBlinkMs = p[Keys.EYE_LONG_BLINK_MS] ?: 700L,
+                longClosureMs = p[Keys.EYE_LONG_CLOSURE_MS] ?: 1800L,
+                gestureCooldownMs = p[Keys.EYE_COOLDOWN_MS] ?: 800L,
                 antiFalseBlinkEnabled = p[Keys.EYE_ANTI_FALSE] ?: true,
                 calibratedOpenEar = p[Keys.EYE_CAL_OPEN_EAR] ?: 0.31f,
                 calibratedClosedEar = p[Keys.EYE_CAL_CLOSED_EAR] ?: 0.14f,
@@ -268,9 +193,9 @@ class SettingsRepository(private val context: Context) {
             hand = HandSettings(
                 enabled = p[Keys.HAND_ENABLED] ?: false,
                 sensitivity = p[Keys.HAND_SENSITIVITY] ?: 0.6f,
-                minConfidence = p[Keys.HAND_MIN_CONFIDENCE] ?: 0.60f,
-                activationDelayMs = p[Keys.HAND_ACTIVATION_DELAY_MS] ?: 380L,
-                gestureCooldownMs = p[Keys.HAND_COOLDOWN_MS] ?: 700L,
+                minConfidence = p[Keys.HAND_MIN_CONFIDENCE] ?: 0.62f,
+                activationDelayMs = p[Keys.HAND_ACTIVATION_DELAY_MS] ?: 420L,
+                gestureCooldownMs = p[Keys.HAND_COOLDOWN_MS] ?: 800L,
                 swipeThreshold = p[Keys.HAND_SWIPE_THRESHOLD] ?: 0.13f,
                 detectLeftHand = p[Keys.HAND_DETECT_LEFT] ?: true,
                 detectRightHand = p[Keys.HAND_DETECT_RIGHT] ?: true,
@@ -290,16 +215,20 @@ class SettingsRepository(private val context: Context) {
             ),
             scroll = ScrollSettings(
                 continuousEnabled = p[Keys.SCROLL_CONTINUOUS] ?: false,
-                speedFactor = p[Keys.SCROLL_SPEED_FACTOR] ?: 0.60f,
+                speedFactor = p[Keys.SCROLL_SPEED_FACTOR] ?: 0.50f,
                 smoothAcceleration = p[Keys.SCROLL_SMOOTH_ACCEL] ?: true,
                 direction = p[Keys.SCROLL_DIRECTION]
                     ?.let { runCatching { ScrollDirection.valueOf(it) }.getOrNull() }
                     ?: ScrollDirection.DOWN,
+                restrictToSelectedApps = p[Keys.SCROLL_RESTRICT_APPS] ?: true,
+                allowedPackages = allowedPackages,
+                maxAutoScrollMinutes = (p[Keys.SCROLL_MAX_MINUTES] ?: 10L).toInt().coerceIn(1, 120),
+                pauseOnScreenOff = p[Keys.SCROLL_PAUSE_SCREEN_OFF] ?: true,
                 perAppProfiles = decodePerAppProfiles(p[Keys.SCROLL_PER_APP])
             ),
             priority = PrioritySettings(
                 order = priorityOrder,
-                conflictGuardMs = p[Keys.CONFLICT_GUARD_MS] ?: 450L,
+                conflictGuardMs = p[Keys.CONFLICT_GUARD_MS] ?: 500L,
                 showFloatingIndicator = p[Keys.SHOW_FLOATING_INDICATOR] ?: true,
                 hapticFeedback = p[Keys.HAPTIC_FEEDBACK] ?: true
             )
@@ -354,6 +283,10 @@ class SettingsRepository(private val context: Context) {
         p[Keys.SCROLL_SPEED_FACTOR] = s.scroll.speedFactor
         p[Keys.SCROLL_SMOOTH_ACCEL] = s.scroll.smoothAcceleration
         p[Keys.SCROLL_DIRECTION] = s.scroll.direction.name
+        p[Keys.SCROLL_RESTRICT_APPS] = s.scroll.restrictToSelectedApps
+        p[Keys.SCROLL_ALLOWED_PACKAGES] = s.scroll.allowedPackages.joinToString(",")
+        p[Keys.SCROLL_MAX_MINUTES] = s.scroll.maxAutoScrollMinutes.toLong()
+        p[Keys.SCROLL_PAUSE_SCREEN_OFF] = s.scroll.pauseOnScreenOff
         p[Keys.SCROLL_PER_APP] = encodePerAppProfiles(s.scroll.perAppProfiles)
 
         p[Keys.PRIORITY_ORDER] = s.priority.order.joinToString(",") { it.name }

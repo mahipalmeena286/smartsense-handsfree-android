@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import com.smartsense.handsfree.data.InstalledAppsLoader
 import com.smartsense.handsfree.data.SettingsRepository
 import com.smartsense.handsfree.data.model.ActionEvent
 import com.smartsense.handsfree.data.model.AppSettings
@@ -26,6 +27,7 @@ import com.smartsense.handsfree.data.model.HandGesture
 import com.smartsense.handsfree.data.model.HandTelemetry
 import com.smartsense.handsfree.data.model.PermissionStatus
 import com.smartsense.handsfree.data.model.ScrollDirection
+import com.smartsense.handsfree.data.model.ScrollState
 import com.smartsense.handsfree.data.model.SmartSenseUiState
 import com.smartsense.handsfree.service.FloatingIndicatorManager
 import com.smartsense.handsfree.service.SmartSenseAccessibilityService
@@ -41,7 +43,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Central orchestrator connecting Eye Control, Earphone Control, Finger Control,
- * GesturePriorityEngine, ScrollEngine, AccessibilityService, ForegroundService, and FloatingIndicator.
+ * Target-App Allowlist gating, GesturePriorityEngine, ScrollEngine, AccessibilityService,
+ * ForegroundService, and FloatingIndicator.
  */
 class ControlOrchestrator(
     private val context: Context,
@@ -53,14 +56,17 @@ class ControlOrchestrator(
     val uiState: StateFlow<SmartSenseUiState> = _uiState.asStateFlow()
 
     val priorityEngine = GesturePriorityEngine()
-    val floatingIndicator = FloatingIndicatorManager(context) {
-        scrollEngine.togglePauseResume()
-    }
+    val floatingIndicator = FloatingIndicatorManager(
+        context = context,
+        onTapTogglePause = { scrollEngine.toggleStartPauseFromButton() },
+        onTapStop = { stopScrolling() }
+    )
 
     val scrollEngine = ScrollEngine(
         scope = scope,
         settingsProvider = { _uiState.value.settings.scroll },
         activePackageProvider = { _uiState.value.activePackage },
+        canScrollNow = { isScrollAllowedNow() },
         performScrollStep = { dir, ratio, durationMs ->
             val service = SmartSenseAccessibilityService.instance
             if (service != null) {
@@ -79,12 +85,15 @@ class ControlOrchestrator(
         scope.launch {
             settingsRepository.settingsFlow.collect { settings ->
                 _uiState.update { state ->
+                    val allowed = settings.scroll.isPackageAllowed(state.activePackage, context.packageName)
                     val appSpeed = scrollEngine.effectiveSpeedFactor(state.activePackage)
                     state.copy(
                         settings = settings,
+                        isCurrentAppAllowed = allowed,
                         activeAppSpeedFactor = appSpeed
                     )
                 }
+                scrollEngine.onEnvironmentChanged()
                 syncFloatingIndicator()
             }
         }
@@ -102,9 +111,17 @@ class ControlOrchestrator(
         refreshPermissions()
     }
 
+    fun isScrollAllowedNow(): Boolean {
+        val state = _uiState.value
+        if (!state.screenOn) return false
+        if (state.inCalibrationMode) return false
+        return state.settings.scroll.isPackageAllowed(state.activePackage, context.packageName)
+    }
+
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         scope.launch {
             settingsRepository.update(transform)
+            scrollEngine.onEnvironmentChanged()
             syncServiceState()
         }
     }
@@ -123,19 +140,84 @@ class ControlOrchestrator(
         }
     }
 
+    fun toggleTargetApp(packageName: String, enabled: Boolean) {
+        updateSettings { s ->
+            val next = if (enabled) {
+                s.scroll.allowedPackages + packageName
+            } else {
+                s.scroll.allowedPackages - packageName
+            }
+            s.copy(scroll = s.scroll.copy(allowedPackages = next))
+        }
+    }
+
+    fun launchAndArmApp(packageName: String): Boolean {
+        // Ensure the app is enabled in target apps, arm scrolling, start service, and open the app
+        updateSettings { s ->
+            s.copy(
+                scroll = s.scroll.copy(
+                    allowedPackages = s.scroll.allowedPackages + packageName
+                )
+            )
+        }
+        onForegroundPackageChanged(packageName)
+        startScrolling()
+        return InstalledAppsLoader.launchApp(context, packageName)
+    }
+
+    fun setCalibrationMode(active: Boolean) {
+        _uiState.update { it.copy(inCalibrationMode = active) }
+        scrollEngine.onEnvironmentChanged()
+        if (!active) {
+            syncServiceState()
+        }
+    }
+
+    fun onScreenStateChanged(isOn: Boolean) {
+        _uiState.update { it.copy(screenOn = isOn) }
+        if (!isOn) {
+            scrollEngine.onScreenOff()
+        } else {
+            scrollEngine.onEnvironmentChanged()
+        }
+        syncFloatingIndicator()
+    }
+
     fun startScrolling() {
         refreshPermissions()
-        scrollEngine.startContinuous()
         ensureForegroundServiceRunning()
+        scrollEngine.startContinuous()
+        syncFloatingIndicator()
+    }
+
+    fun pauseScrolling() {
+        scrollEngine.pause()
+        syncFloatingIndicator()
     }
 
     fun stopScrolling() {
         scrollEngine.stop()
+        syncFloatingIndicator()
         syncServiceState()
     }
 
+    fun stopAll() {
+        scrollEngine.stop()
+        scope.launch {
+            settingsRepository.update { s ->
+                s.copy(
+                    eye = s.eye.copy(enabled = false),
+                    hand = s.hand.copy(enabled = false),
+                    earphone = s.earphone.copy(enabled = false)
+                )
+            }
+            stopForegroundService()
+        }
+    }
+
     fun toggleScrolling() {
-        if (_uiState.value.scrollState == com.smartsense.handsfree.data.model.ScrollState.SCROLLING) {
+        val current = _uiState.value.scrollState
+        if (current == ScrollState.SCROLLING || current == ScrollState.WAITING_FOR_APP) {
             stopScrolling()
         } else {
             startScrolling()
@@ -153,17 +235,22 @@ class ControlOrchestrator(
     }
 
     fun onForegroundPackageChanged(packageName: String?) {
+        val label = InstalledAppsLoader.getAppLabel(context, packageName)
         _uiState.update { state ->
+            val allowed = state.settings.scroll.isPackageAllowed(packageName, context.packageName)
             state.copy(
                 activePackage = packageName,
+                activeAppName = label,
+                isCurrentAppAllowed = allowed,
                 activeAppSpeedFactor = scrollEngine.effectiveSpeedFactor(packageName)
             )
         }
+        scrollEngine.onEnvironmentChanged()
+        syncFloatingIndicator()
     }
 
     fun onEyeTelemetry(telemetry: EyeTelemetry) {
         _uiState.update { it.copy(eyeTelemetry = telemetry) }
-        floatingIndicator.updateStatus(buildIndicatorText())
     }
 
     fun onHandTelemetry(telemetry: HandTelemetry) {
@@ -171,16 +258,18 @@ class ControlOrchestrator(
     }
 
     fun onEyeGesture(gesture: EyeGesture) {
-        val eye = _uiState.value.settings.eye
-        if (!eye.enabled || !eye.enabledGestures.contains(gesture)) return
-        val action = eye.actionMap[gesture] ?: gesture.defaultAction
+        val s = _uiState.value
+        if (!s.settings.eye.enabled || !s.settings.eye.enabledGestures.contains(gesture)) return
+        if (!s.screenOn || s.inCalibrationMode) return
+        val action = s.settings.eye.actionMap[gesture] ?: gesture.defaultAction
         dispatchAction(ControlMode.EYE, gesture.label, action)
     }
 
     fun onHandGesture(gesture: HandGesture) {
-        val hand = _uiState.value.settings.hand
-        if (!hand.enabled || !hand.enabledGestures.contains(gesture)) return
-        val action = hand.actionMap[gesture] ?: gesture.defaultAction
+        val s = _uiState.value
+        if (!s.settings.hand.enabled || !s.settings.hand.enabledGestures.contains(gesture)) return
+        if (!s.screenOn || s.inCalibrationMode) return
+        val action = s.settings.hand.actionMap[gesture] ?: gesture.defaultAction
         dispatchAction(ControlMode.FINGER, gesture.label, action)
     }
 
@@ -192,6 +281,21 @@ class ControlOrchestrator(
     }
 
     fun dispatchAction(source: ControlMode, triggerLabel: String, action: ControlAction) {
+        // Never allow eye/hand gestures to scroll SmartSense itself or unselected apps
+        val isScrollAction = action == ControlAction.SCROLL_DOWN || action == ControlAction.SCROLL_UP
+        if (isScrollAction && !isScrollAllowedNow()) {
+            appendEvent(
+                ActionEvent(
+                    source = source,
+                    triggerLabel = triggerLabel,
+                    action = action,
+                    suppressed = true,
+                    reason = "App not in selected target apps"
+                )
+            )
+            return
+        }
+
         val event = priorityEngine.evaluate(
             source = source,
             triggerLabel = triggerLabel,
@@ -214,7 +318,7 @@ class ControlOrchestrator(
             ControlAction.SCROLL_DOWN -> scrollEngine.scrollOnce(ScrollDirection.DOWN)
             ControlAction.SCROLL_UP -> scrollEngine.scrollOnce(ScrollDirection.UP)
             ControlAction.STOP_SCROLL -> scrollEngine.stop()
-            ControlAction.PAUSE_RESUME_SCROLL -> scrollEngine.togglePauseResume()
+            ControlAction.PAUSE_RESUME_SCROLL -> scrollEngine.togglePauseResumeSafe()
             ControlAction.PLAY_PAUSE -> earphoneController.sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             ControlAction.NEXT -> earphoneController.sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
             ControlAction.PREVIOUS -> earphoneController.sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
@@ -261,9 +365,9 @@ class ControlOrchestrator(
     }
 
     fun syncServiceState() {
-        val s = _uiState.value.settings
-        val needsService = s.eye.enabled || s.hand.enabled || s.earphone.enabled ||
-            _uiState.value.scrollState == com.smartsense.handsfree.data.model.ScrollState.SCROLLING
+        val s = _uiState.value
+        val needsService = s.settings.eye.enabled || s.settings.hand.enabled || s.settings.earphone.enabled ||
+            s.scrollState == ScrollState.SCROLLING || s.scrollState == ScrollState.WAITING_FOR_APP
         if (needsService) {
             ensureForegroundServiceRunning()
         } else {
@@ -293,11 +397,14 @@ class ControlOrchestrator(
 
     fun syncFloatingIndicator() {
         val s = _uiState.value
+        val isAutoActive = s.scrollState == ScrollState.SCROLLING || s.scrollState == ScrollState.WAITING_FOR_APP
         val shouldShow = s.settings.priority.showFloatingIndicator &&
             s.permissions.overlayGranted &&
-            (s.cameraActive || s.scrollState == com.smartsense.handsfree.data.model.ScrollState.SCROLLING)
+            s.screenOn &&
+            !s.inCalibrationMode &&
+            (s.cameraActive || isAutoActive)
         if (shouldShow) {
-            floatingIndicator.show(buildIndicatorText())
+            floatingIndicator.show(buildIndicatorText(), isScrolling = s.scrollState == ScrollState.SCROLLING)
         } else {
             floatingIndicator.hide()
         }
@@ -308,23 +415,26 @@ class ControlOrchestrator(
 
     private fun buildIndicatorText(): String {
         val s = _uiState.value
-        return buildString {
-            if (s.settings.eye.enabled && s.cameraActive) append("EYE")
-            if (s.settings.hand.enabled && s.cameraActive) {
-                if (isNotEmpty()) append(" • ")
-                append("HAND")
+        return when (s.scrollState) {
+            ScrollState.SCROLLING -> {
+                val app = s.activeAppName?.take(10) ?: "Scrolling"
+                "$app"
             }
-            if (s.scrollState == com.smartsense.handsfree.data.model.ScrollState.SCROLLING) {
-                if (isNotEmpty()) append(" • ")
-                append("SCROLL")
+            ScrollState.WAITING_FOR_APP -> "Open app"
+            else -> buildString {
+                if (s.settings.eye.enabled && s.cameraActive) append("EYE")
+                if (s.settings.hand.enabled && s.cameraActive) {
+                    if (isNotEmpty()) append("•")
+                    append("HAND")
+                }
+                if (isEmpty()) append("ON")
             }
-            if (isEmpty()) append("SMARTSENSE")
         }
     }
 
     private fun appendEvent(event: ActionEvent) {
         _uiState.update { state ->
-            state.copy(recentEvents = (listOf(event) + state.recentEvents).take(25))
+            state.copy(recentEvents = (listOf(event) + state.recentEvents).take(30))
         }
     }
 
@@ -337,7 +447,7 @@ class ControlOrchestrator(
                 @Suppress("DEPRECATION")
                 context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             }
-            vibrator.vibrate(VibrationEffect.createOneShot(22L, VibrationEffect.DEFAULT_AMPLITUDE))
+            vibrator.vibrate(VibrationEffect.createOneShot(20L, VibrationEffect.DEFAULT_AMPLITUDE))
         }
     }
 

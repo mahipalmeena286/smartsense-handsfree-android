@@ -57,6 +57,7 @@ fun HandCalibrationScreen(
     state: SmartSenseUiState,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onLocalHandTelemetry: (HandTelemetry) -> Unit,
+    onCalibrationModeChanged: (Boolean) -> Unit,
     onRequestCameraPermission: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -86,7 +87,11 @@ fun HandCalibrationScreen(
     }
 
     DisposableEffect(Unit) {
-        onDispose { localCameraManager.release() }
+        onCalibrationModeChanged(true)
+        onDispose {
+            localCameraManager.release()
+            onCalibrationModeChanged(false)
+        }
     }
 
     LaunchedEffect(state.permissions.cameraGranted, previewViewRef) {

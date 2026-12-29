@@ -57,6 +57,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartsense.handsfree.data.model.ControlMode
+import androidx.compose.material.icons.rounded.Apps
 import com.smartsense.handsfree.data.model.ScrollSpeedPreset
 import com.smartsense.handsfree.data.model.ScrollState
 import com.smartsense.handsfree.data.model.SmartSenseUiState
@@ -75,10 +76,13 @@ fun DashboardScreen(
     onOpenEarphoneSettings: () -> Unit,
     onOpenHandSettings: () -> Unit,
     onOpenScrollSettings: () -> Unit,
+    onOpenTargetApps: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPermissions: () -> Unit
 ) {
     val isScrolling = state.scrollState == ScrollState.SCROLLING
+    val isWaitingForApp = state.scrollState == ScrollState.WAITING_FOR_APP
+    val isScrollArmed = isScrolling || isWaitingForApp
     val scrollPreset = ScrollSpeedPreset.fromFactor(state.activeAppSpeedFactor)
 
     val activeModes = buildList {
@@ -292,6 +296,49 @@ fun DashboardScreen(
             onSettingsClick = onOpenHandSettings
         )
 
+        // Quick Target Apps selector card (Instagram, YouTube, etc.)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, SmartSenseColors.CyanGlow.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                .clickable { onOpenTargetApps() }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Apps,
+                contentDescription = "Target Apps",
+                tint = SmartSenseColors.CyanGlow,
+                modifier = Modifier.size(26.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Target Apps (YouTube, Instagram...)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (state.settings.scroll.restrictToSelectedApps) {
+                        "${state.settings.scroll.allowedPackages.size} selected • Auto-stops in other apps"
+                    } else {
+                        "All apps enabled (except SmartSense & Lockscreen)"
+                    },
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "Select →",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = SmartSenseColors.CyanGlow
+            )
+        }
+
         // Live Status Card with Speed Gauge
         SectionCard {
             Row(
@@ -336,7 +383,7 @@ fun DashboardScreen(
                         value = state.scrollState.label,
                         valueColor = when (state.scrollState) {
                             ScrollState.SCROLLING -> SmartSenseColors.NeonGreen
-                            ScrollState.PAUSED -> SmartSenseColors.AmberWarn
+                            ScrollState.WAITING_FOR_APP, ScrollState.PAUSED -> SmartSenseColors.AmberWarn
                             else -> SmartSenseColors.CyanGlow
                         }
                     )
@@ -413,7 +460,7 @@ fun DashboardScreen(
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
-                                colors = if (isScrolling) {
+                                colors = if (isScrollArmed) {
                                     listOf(SmartSenseColors.AmberWarn, Color(0xFFD98200))
                                 } else {
                                     listOf(SmartSenseColors.NeonGreen, SmartSenseColors.EmeraldDark)
@@ -425,15 +472,19 @@ fun DashboardScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isScrolling) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isScrolling) "Pause Scrolling" else "Start Scrolling",
+                        imageVector = if (isScrollArmed) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (isScrollArmed) "Stop Scrolling" else "Start Scrolling",
                         tint = Color.White,
                         modifier = Modifier.size(44.dp)
                     )
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = if (isScrolling) "Scrolling Active" else "Start Scrolling",
+                    text = when {
+                        isScrolling -> "Scrolling Active"
+                        isWaitingForApp -> "Open Selected App"
+                        else -> "Start Scrolling"
+                    },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground

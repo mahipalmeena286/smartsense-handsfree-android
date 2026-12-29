@@ -1,14 +1,15 @@
 package com.smartsense.handsfree.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(val route: String, val label: String) {
     data object Dashboard : Screen("dashboard", "Home")
+    data object TargetApps : Screen("target_apps", "Apps")
     data object CalibrateHub : Screen("calibrate", "Calibrate")
     data object SettingsHub : Screen("settings", "Settings")
     data object About : Screen("about", "About")
@@ -26,7 +27,7 @@ data class BottomNavItem(val screen: Screen, val icon: ImageVector)
 
 val bottomNavItems = listOf(
     BottomNavItem(Screen.Dashboard, Icons.Rounded.Home),
+    BottomNavItem(Screen.TargetApps, Icons.Rounded.Apps),
     BottomNavItem(Screen.CalibrateHub, Icons.Rounded.TrackChanges),
-    BottomNavItem(Screen.SettingsHub, Icons.Rounded.Settings),
-    BottomNavItem(Screen.About, Icons.Rounded.Info)
+    BottomNavItem(Screen.SettingsHub, Icons.Rounded.Settings)
 )

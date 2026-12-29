@@ -46,6 +46,7 @@ import com.smartsense.handsfree.ui.screens.PermissionsScreen
 import com.smartsense.handsfree.ui.screens.PrivacyScreen
 import com.smartsense.handsfree.ui.screens.ScrollSettingsScreen
 import com.smartsense.handsfree.ui.screens.SettingsHubScreen
+import com.smartsense.handsfree.ui.screens.TargetAppsScreen
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 import com.smartsense.handsfree.ui.theme.SmartSenseTheme
 import kotlinx.coroutines.launch
@@ -152,18 +153,35 @@ class MainActivity : ComponentActivity() {
                                     orchestrator.setModeEnabled(mode, enabled)
                                 },
                                 onToggleScroll = { orchestrator.toggleScrolling() },
-                                onStopAll = {
-                                    orchestrator.stopScrolling()
-                                    orchestrator.setModeEnabled(ControlMode.EYE, false)
-                                    orchestrator.setModeEnabled(ControlMode.FINGER, false)
-                                    orchestrator.setModeEnabled(ControlMode.EARPHONE, false)
-                                },
+                                onStopAll = { orchestrator.stopAll() },
                                 onOpenEyeSettings = { navController.navigate(Screen.EyeCalibration.route) },
                                 onOpenEarphoneSettings = { navController.navigate(Screen.EarphoneConfig.route) },
                                 onOpenHandSettings = { navController.navigate(Screen.HandCalibration.route) },
                                 onOpenScrollSettings = { navController.navigate(Screen.ScrollSettings.route) },
-                                onOpenSettings = { navController.navigate(Screen.SettingsHub.route) },
+                                onOpenTargetApps = {
+                                    navController.navigate(Screen.TargetApps.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                onOpenSettings = {
+                                    navController.navigate(Screen.SettingsHub.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
                                 onOpenPermissions = { navController.navigate(Screen.Permissions.route) }
+                            )
+                        }
+
+                        composable(Screen.TargetApps.route) {
+                            TargetAppsScreen(
+                                state = state,
+                                onUpdateSettings = { orchestrator.updateSettings(it) },
+                                onToggleApp = { pkg, enabled -> orchestrator.toggleTargetApp(pkg, enabled) },
+                                onLaunchAndScroll = { pkg -> orchestrator.launchAndArmApp(pkg) }
                             )
                         }
 
@@ -180,11 +198,19 @@ class MainActivity : ComponentActivity() {
                             SettingsHubScreen(
                                 state = state,
                                 onUpdateSettings = { orchestrator.updateSettings(it) },
+                                onOpenTargetApps = {
+                                    navController.navigate(Screen.TargetApps.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
                                 onOpenScrollSettings = { navController.navigate(Screen.ScrollSettings.route) },
                                 onOpenGestureCustomization = { navController.navigate(Screen.GestureCustomization.route) },
                                 onOpenEarphoneConfig = { navController.navigate(Screen.EarphoneConfig.route) },
                                 onOpenPermissions = { navController.navigate(Screen.Permissions.route) },
-                                onOpenPrivacy = { navController.navigate(Screen.Privacy.route) }
+                                onOpenPrivacy = { navController.navigate(Screen.Privacy.route) },
+                                onOpenAbout = { navController.navigate(Screen.About.route) }
                             )
                         }
 
@@ -200,6 +226,7 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onUpdateSettings = { orchestrator.updateSettings(it) },
                                 onLocalEyeTelemetry = { orchestrator.onEyeTelemetry(it) },
+                                onCalibrationModeChanged = { orchestrator.setCalibrationMode(it) },
                                 onRequestCameraPermission = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
                                 onBack = { navController.popBackStack() }
                             )
@@ -210,6 +237,7 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onUpdateSettings = { orchestrator.updateSettings(it) },
                                 onLocalHandTelemetry = { orchestrator.onHandTelemetry(it) },
+                                onCalibrationModeChanged = { orchestrator.setCalibrationMode(it) },
                                 onRequestCameraPermission = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
                                 onBack = { navController.popBackStack() }
                             )
@@ -230,7 +258,7 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onUpdateSettings = { orchestrator.updateSettings(it) },
                                 onStartScroll = { orchestrator.startScrolling() },
-                                onPauseScroll = { orchestrator.scrollEngine.pause() },
+                                onPauseScroll = { orchestrator.pauseScrolling() },
                                 onStopScroll = { orchestrator.stopScrolling() },
                                 onBack = { navController.popBackStack() }
                             )
@@ -296,8 +324,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        SmartSenseApp.instance.orchestrator.refreshPermissions()
-        SmartSenseApp.instance.orchestrator.earphoneController.refreshConnectedDevices()
+        val orchestrator = SmartSenseApp.instance.orchestrator
+        orchestrator.onForegroundPackageChanged(packageName)
+        orchestrator.refreshPermissions()
+        orchestrator.earphoneController.refreshConnectedDevices()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
