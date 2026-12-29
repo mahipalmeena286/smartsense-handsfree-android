@@ -67,6 +67,7 @@ import com.smartsense.handsfree.ui.components.EyeLandmarkOverlay
 import com.smartsense.handsfree.ui.components.HandSkeletonOverlay
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.SubScreenTopBar
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 import com.smartsense.handsfree.vision.CameraTrackingManager
 import com.smartsense.handsfree.vision.EyeEnrollResult
@@ -84,6 +85,7 @@ fun HandEnrollmentScreen(
     onEnrollmentCompleted: (templates: Map<ControlAction, List<Float>>, scale: Float) -> Unit,
     onBack: () -> Unit
 ) {
+    val s = LocalStrings.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
@@ -91,7 +93,7 @@ fun HandEnrollmentScreen(
     val session = remember { HandEnrollmentSession() }
     var currentStep by remember { mutableStateOf(HandEnrollStep.SCROLL_DOWN) }
     var totalProgress by remember { mutableFloatStateOf(0f) }
-    var hint by remember { mutableStateOf(HandEnrollStep.SCROLL_DOWN.instruction) }
+    var hint by remember { mutableStateOf(s.handEnrollInstruction(HandEnrollStep.SCROLL_DOWN)) }
     var sampleRejected by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
     var lastStepSeen by remember { mutableStateOf(HandEnrollStep.SCROLL_DOWN) }
@@ -149,12 +151,12 @@ fun HandEnrollmentScreen(
     }
 
     EnrollmentScaffold(
-        title = "Setup Hand Control",
-        subtitle = "Fingerprint-Style Gesture Training",
+        title = s.setupHandTitle,
+        subtitle = s.setupHandSub,
         stepIndex = currentStep.ordinal.coerceAtMost(3),
         totalSteps = 4,
-        stepTitle = currentStep.title,
-        instruction = currentStep.instruction,
+        stepTitle = s.handEnrollTitle(currentStep),
+        instruction = s.handEnrollInstruction(currentStep),
         hint = hint,
         progress = totalProgress,
         sampleRejected = sampleRejected,
@@ -167,7 +169,7 @@ fun HandEnrollmentScreen(
             currentStep = HandEnrollStep.SCROLL_DOWN
             lastStepSeen = HandEnrollStep.SCROLL_DOWN
             totalProgress = 0f
-            hint = HandEnrollStep.SCROLL_DOWN.instruction
+            hint = s.handEnrollInstruction(HandEnrollStep.SCROLL_DOWN)
             sampleRejected = false
             completed = false
         },
@@ -198,6 +200,7 @@ fun EyeEnrollmentScreen(
     onEnrollmentCompleted: (EyeEnrollResult) -> Unit,
     onBack: () -> Unit
 ) {
+    val s = LocalStrings.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
@@ -205,7 +208,7 @@ fun EyeEnrollmentScreen(
     val session = remember { EyeEnrollmentSession() }
     var currentStep by remember { mutableStateOf(EyeEnrollStep.OPEN_NEUTRAL) }
     var totalProgress by remember { mutableFloatStateOf(0f) }
-    var hint by remember { mutableStateOf(EyeEnrollStep.OPEN_NEUTRAL.instruction) }
+    var hint by remember { mutableStateOf(s.eyeEnrollInstruction(EyeEnrollStep.OPEN_NEUTRAL)) }
     var sampleRejected by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
     var lastStepSeen by remember { mutableStateOf(EyeEnrollStep.OPEN_NEUTRAL) }
@@ -241,7 +244,7 @@ fun EyeEnrollmentScreen(
                         onEnrollmentCompleted(update.result)
                     }
                 } else if (!completed) {
-                    hint = "Look clearly at the front camera (good light)"
+                    hint = s.lookClearlyAtCam
                     sampleRejected = true
                 }
             },
@@ -273,12 +276,12 @@ fun EyeEnrollmentScreen(
     }
 
     EnrollmentScaffold(
-        title = "Setup Eye Control",
-        subtitle = "Fingerprint-Style Blink Training",
+        title = s.setupEyeTitle,
+        subtitle = s.setupEyeSub,
         stepIndex = currentStep.ordinal.coerceAtMost(3),
         totalSteps = 4,
-        stepTitle = currentStep.title,
-        instruction = currentStep.instruction,
+        stepTitle = s.eyeEnrollTitle(currentStep),
+        instruction = s.eyeEnrollInstruction(currentStep),
         hint = hint,
         progress = totalProgress,
         sampleRejected = sampleRejected,
@@ -291,7 +294,7 @@ fun EyeEnrollmentScreen(
             currentStep = EyeEnrollStep.OPEN_NEUTRAL
             lastStepSeen = EyeEnrollStep.OPEN_NEUTRAL
             totalProgress = 0f
-            hint = EyeEnrollStep.OPEN_NEUTRAL.instruction
+            hint = s.eyeEnrollInstruction(EyeEnrollStep.OPEN_NEUTRAL)
             sampleRejected = false
             completed = false
         },
@@ -336,6 +339,7 @@ private fun EnrollmentScaffold(
     onBack: () -> Unit,
     previewContent: @Composable () -> Unit
 ) {
+    val s = LocalStrings.current
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = tween(250),
@@ -430,10 +434,10 @@ private fun EnrollmentScaffold(
                         ) {
                             Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
                             Spacer(Modifier.height(8.dp))
-                            Text("Camera permission needed to enroll", color = Color.White, textAlign = TextAlign.Center, fontSize = 13.sp)
+                            Text(s.camPermNeededEnroll, color = Color.White, textAlign = TextAlign.Center, fontSize = 13.sp)
                             Spacer(Modifier.height(8.dp))
                             Button(onClick = onRequestCameraPermission) {
-                                Text("Grant Camera")
+                                Text(s.grantCamera)
                             }
                         }
                     }
@@ -447,7 +451,7 @@ private fun EnrollmentScaffold(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Verified",
+                                contentDescription = s.verifiedBadge,
                                 tint = SmartSenseColors.NeonGreen,
                                 modifier = Modifier.size(84.dp)
                             )
@@ -513,7 +517,7 @@ private fun EnrollmentScaffold(
                     Icon(Icons.Rounded.Shield, contentDescription = null, tint = SmartSenseColors.NeonGreen, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "100% On-Device: Only compact numeric landmark vectors are remembered. NO video or photos are saved or uploaded.",
+                        text = s.enrollPrivacyNote,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -531,7 +535,7 @@ private fun EnrollmentScaffold(
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Restart")
+                    Text(s.restart)
                 }
 
                 Button(
@@ -542,7 +546,7 @@ private fun EnrollmentScaffold(
                     colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.EmeraldMid)
                 ) {
                     Text(
-                        text = if (completed) "Done — Start Using ✓" else "Complete 100% First",
+                        text = if (completed) s.doneStartUsing else s.complete100First,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )

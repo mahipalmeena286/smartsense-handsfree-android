@@ -30,6 +30,7 @@ import com.smartsense.handsfree.data.model.SmartSenseUiState
 import com.smartsense.handsfree.ui.components.ActionMappingRow
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.SubScreenTopBar
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 
 @Composable
@@ -38,12 +39,13 @@ fun GestureCustomizationScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
+    val str = LocalStrings.current
     val priority = state.settings.priority
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Gesture Customization",
-            subtitle = "Priority Arbitration & Action Mapping",
+            title = str.gestureCustomTitle,
+            subtitle = str.gestureCustomSubHeader,
             onBack = onBack
         )
 
@@ -54,9 +56,9 @@ fun GestureCustomizationScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionCard(title = "Multi-Mode Priority Order") {
+            SectionCard(title = str.priorityOrderTitle) {
                 Text(
-                    "When multiple control systems trigger at the same time, higher-priority modes win to prevent conflicting commands.",
+                    str.priorityOrderDesc,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -74,7 +76,7 @@ fun GestureCustomizationScreen(
                             modifier = Modifier.padding(end = 10.dp)
                         )
                         Text(
-                            text = mode.label,
+                            text = str.controlMode(mode),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             modifier = Modifier.weight(1f)
@@ -111,7 +113,7 @@ fun GestureCustomizationScreen(
                 }
 
                 SliderRow(
-                    title = "Cross-Mode Conflict Guard",
+                    title = str.conflictGuardTitle,
                     valueLabel = "${priority.conflictGuardMs} ms",
                     value = priority.conflictGuardMs.toFloat(),
                     range = 150f..1200f
@@ -122,11 +124,11 @@ fun GestureCustomizationScreen(
                 }
             }
 
-            SectionCard(title = "Eye Gestures") {
+            SectionCard(title = str.eyeGesturesTitle) {
                 EyeGesture.entries.forEach { gesture ->
                     ActionMappingRow(
-                        label = gesture.label,
-                        subtitle = gesture.description,
+                        label = str.eyeGesture(gesture),
+                        subtitle = str.eyeGestureDesc(gesture),
                         enabled = state.settings.eye.enabledGestures.contains(gesture),
                         onToggle = { enabled ->
                             onUpdateSettings { s ->
@@ -144,11 +146,11 @@ fun GestureCustomizationScreen(
                 }
             }
 
-            SectionCard(title = "Hand & Finger Gestures") {
+            SectionCard(title = str.handFingerGesturesTitle) {
                 HandGesture.entries.forEach { gesture ->
                     ActionMappingRow(
-                        label = gesture.label,
-                        subtitle = if (gesture.isDynamic) "Dynamic movement" else "Static pose",
+                        label = str.handGesture(gesture),
+                        subtitle = if (gesture.isDynamic) str.dynamicMovement else str.staticPose,
                         enabled = state.settings.hand.enabledGestures.contains(gesture),
                         onToggle = { enabled ->
                             onUpdateSettings { s ->
@@ -166,10 +168,10 @@ fun GestureCustomizationScreen(
                 }
             }
 
-            SectionCard(title = "Recent Multi-Mode Event Log") {
+            SectionCard(title = str.recentEventLogTitle) {
                 if (state.recentEvents.isEmpty()) {
                     Text(
-                        "No gestures or button events triggered yet.",
+                        str.noEventsYet,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -180,12 +182,12 @@ fun GestureCustomizationScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "${ev.source.label}: ${ev.triggerLabel}",
+                                text = "${str.controlMode(ev.source)}: ${ev.triggerLabel}",
                                 fontSize = 12.sp,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = if (ev.suppressed) "Filtered" else ev.action.label,
+                                text = if (ev.suppressed) str.filteredTag else str.controlAction(ev.action),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (ev.suppressed) SmartSenseColors.AmberWarn else SmartSenseColors.NeonGreen

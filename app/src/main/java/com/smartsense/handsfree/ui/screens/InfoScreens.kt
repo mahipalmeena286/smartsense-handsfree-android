@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartsense.handsfree.BuildConfig
+import com.smartsense.handsfree.data.model.AppLanguage
 import com.smartsense.handsfree.data.model.AppSettings
 import com.smartsense.handsfree.data.model.AppThemeMode
 import com.smartsense.handsfree.data.model.SmartSenseUiState
@@ -51,6 +52,7 @@ import com.smartsense.handsfree.ui.components.PermissionStatusCard
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.StatusRow
 import com.smartsense.handsfree.ui.components.SubScreenTopBar
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 
 @Composable
@@ -62,6 +64,7 @@ fun CalibrateHubScreen(
     onOpenHandCalibration: () -> Unit,
     onOpenEarphoneConfig: () -> Unit
 ) {
+    val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -70,13 +73,13 @@ fun CalibrateHubScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Calibrate & Train",
+            text = s.calibrateTitle,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Train your exact eye blinks & hand poses (fingerprint-style) before enabling control.",
+            text = s.calibrateSubtitle,
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -84,19 +87,19 @@ fun CalibrateHubScreen(
         NavTileCard(
             icon = Icons.Rounded.Fingerprint,
             iconTint = if (state.settings.eye.isEnrolled) SmartSenseColors.NeonGreen else SmartSenseColors.ElectricBlue,
-            title = "Train Eye Blink (Required)",
-            subtitle = if (state.settings.eye.isEnrolled) "Verified ✓ • Tap to re-record your blink" else "Not enrolled • Complete 4-step scan to unlock",
+            title = s.trainEyeTitle,
+            subtitle = if (state.settings.eye.isEnrolled) s.trainEyeDoneSub else s.trainEyePendingSub,
             onClick = onOpenEyeEnroll
         )
 
         NavTileCard(
             icon = Icons.Rounded.Fingerprint,
             iconTint = if (state.settings.hand.isEnrolled) SmartSenseColors.NeonGreen else SmartSenseColors.VioletBright,
-            title = "Train Hand Poses (Required)",
+            title = s.trainHandTitle,
             subtitle = if (state.settings.hand.isEnrolled) {
-                "Verified ✓ • ${state.settings.hand.enrolledTemplates.size} poses remembered"
+                "${s.verifiedBadge} • ${state.settings.hand.enrolledTemplates.size} ${s.trainHandDoneSubSuffix}"
             } else {
-                "Not enrolled • Complete 4-step scan to unlock"
+                s.trainHandPendingSub
             },
             onClick = onOpenHandEnroll
         )
@@ -104,24 +107,24 @@ fun CalibrateHubScreen(
         NavTileCard(
             icon = Icons.Rounded.RemoveRedEye,
             iconTint = SmartSenseColors.ElectricBlue,
-            title = "Eye Sensitivity & Settings",
-            subtitle = if (state.settings.eye.isCalibrated) "Calibrated • EAR baseline saved" else "Fine-tune blink sensitivity & mappings",
+            title = s.eyeSettingsTileTitle,
+            subtitle = if (state.settings.eye.isCalibrated) s.eyeSettingsTileCalSub else s.eyeSettingsTileUncalSub,
             onClick = onOpenEyeCalibration
         )
 
         NavTileCard(
             icon = Icons.Rounded.BackHand,
             iconTint = SmartSenseColors.VioletBright,
-            title = "Hand Gesture Settings",
-            subtitle = if (state.settings.hand.isCalibrated) "Calibrated • Template + 12 gestures" else "Inspect skeleton & gesture thresholds",
+            title = s.handSettingsTileTitle,
+            subtitle = if (state.settings.hand.isCalibrated) s.handSettingsTileCalSub else s.handSettingsTileUncalSub,
             onClick = onOpenHandCalibration
         )
 
         NavTileCard(
             icon = Icons.Rounded.Headphones,
             iconTint = SmartSenseColors.EmeraldMid,
-            title = "Earphone Button Tester",
-            subtitle = "${state.earphoneState.connectionType} • ${state.earphoneState.detectedButtons.size} button(s) detected",
+            title = s.earphoneTesterTitle,
+            subtitle = "${state.earphoneState.connectionType} • ${state.earphoneState.detectedButtons.size} ${s.btnDetectedSuffix}",
             onClick = onOpenEarphoneConfig
         )
 
@@ -141,6 +144,7 @@ fun SettingsHubScreen(
     onOpenPrivacy: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
+    val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -149,33 +153,51 @@ fun SettingsHubScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Settings",
+            text = s.settingsTitle,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        SectionCard(title = "Appearance") {
+        SectionCard(title = s.languageSectionTitle) {
+            Text(
+                text = s.languageSectionHint,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppThemeMode.entries.forEach { mode ->
+                AppLanguage.entries.forEach { lang ->
                     FilterChip(
-                        selected = state.settings.themeMode == mode,
-                        onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
-                        label = { Text(mode.label) }
+                        selected = state.settings.language == lang,
+                        onClick = { onUpdateSettings { it.copy(language = lang) } },
+                        label = { Text(lang.label, fontWeight = FontWeight.SemiBold) }
                     )
                 }
             }
         }
 
-        SectionCard(title = "Experience") {
+        SectionCard(title = s.appearanceTitle) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppThemeMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = state.settings.themeMode == mode,
+                        onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
+                        label = { Text(s.themeMode(mode)) }
+                    )
+                }
+            }
+        }
+
+        SectionCard(title = s.experienceTitle) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Floating Status Indicator", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("Show compact pill with Pause & Stop buttons over other apps", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.floatingIndicatorTitle, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(s.floatingIndicatorSub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = state.settings.priority.showFloatingIndicator,
@@ -189,8 +211,8 @@ fun SettingsHubScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Haptic Feedback", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("Subtle vibration when a gesture triggers an action", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.hapticFeedbackTitle, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(s.hapticFeedbackSub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = state.settings.priority.hapticFeedback,
@@ -199,13 +221,13 @@ fun SettingsHubScreen(
             }
         }
 
-        NavTileCard(Icons.Rounded.Apps, SmartSenseColors.CyanGlow, "Target Apps", "Select Instagram, YouTube, Chrome & more", onOpenTargetApps)
-        NavTileCard(Icons.Rounded.Speed, SmartSenseColors.ElectricBlue, "Scroll Settings", "Speed presets, safety timer & screen-off pause", onOpenScrollSettings)
-        NavTileCard(Icons.Rounded.Tune, SmartSenseColors.VioletBright, "Gesture Customization", "Priority order, conflict guard & remapping", onOpenGestureCustomization)
-        NavTileCard(Icons.Rounded.Headphones, SmartSenseColors.EmeraldMid, "Earphone Configuration", "Headset detection & custom button mapping", onOpenEarphoneConfig)
-        NavTileCard(Icons.Rounded.Security, SmartSenseColors.AmberWarn, "Permissions Setup", "Accessibility, Camera, Bluetooth & Battery", onOpenPermissions)
-        NavTileCard(Icons.Rounded.Lock, SmartSenseColors.NeonGreen, "Privacy & Data", "100% on-device processing controls", onOpenPrivacy)
-        NavTileCard(Icons.Rounded.Info, SmartSenseColors.CyanGlow, "About SmartSense", "Version, AI architecture & limitations", onOpenAbout)
+        NavTileCard(Icons.Rounded.Apps, SmartSenseColors.CyanGlow, s.targetAppsTitle, s.targetAppsSubtitle, onOpenTargetApps)
+        NavTileCard(Icons.Rounded.Speed, SmartSenseColors.ElectricBlue, s.scrollSettingsTitle, s.scrollSettingsSub, onOpenScrollSettings)
+        NavTileCard(Icons.Rounded.Tune, SmartSenseColors.VioletBright, s.gestureCustomTitle, s.gestureCustomSub, onOpenGestureCustomization)
+        NavTileCard(Icons.Rounded.Headphones, SmartSenseColors.EmeraldMid, s.earphoneConfigTitle, s.earphoneConfigSub, onOpenEarphoneConfig)
+        NavTileCard(Icons.Rounded.Security, SmartSenseColors.AmberWarn, s.permissionsSetupTitle, s.permissionsSetupSub, onOpenPermissions)
+        NavTileCard(Icons.Rounded.Lock, SmartSenseColors.NeonGreen, s.privacyDataTitle, s.privacyDataSub, onOpenPrivacy)
+        NavTileCard(Icons.Rounded.Info, SmartSenseColors.CyanGlow, s.aboutTitle, s.aboutSub, onOpenAbout)
 
         Spacer(Modifier.height(10.dp))
     }
@@ -224,11 +246,12 @@ fun PermissionsScreen(
     onBack: () -> Unit
 ) {
     val p = state.permissions
+    val s = LocalStrings.current
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Permissions",
-            subtitle = "System access required for hands-free control",
+            title = s.permissionsTitle,
+            subtitle = s.permissionsSub,
             onBack = onBack
         )
 
@@ -240,56 +263,56 @@ fun PermissionsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             PermissionStatusCard(
-                title = "Accessibility Service",
-                description = "Performs smooth scrolling and global navigation (Back, Home, Recents) in compatible apps.",
+                title = s.permAccTitle,
+                description = s.permAccDesc,
                 granted = p.accessibilityEnabled,
                 required = true,
-                buttonLabel = "Open Accessibility Settings",
+                buttonLabel = s.permAccBtn,
                 onRequest = onRequestAccessibility
             )
 
             PermissionStatusCard(
-                title = "Camera Permission",
-                description = "Used exclusively on-device by MediaPipe for real-time eye blink and hand gesture detection.",
+                title = s.permCamTitle,
+                description = s.permCamDesc,
                 granted = p.cameraGranted,
                 required = true,
-                buttonLabel = "Allow Camera",
+                buttonLabel = s.permCamBtn,
                 onRequest = onRequestCamera
             )
 
             PermissionStatusCard(
-                title = "Notifications (Android 13+)",
-                description = "Displays the persistent SmartSense active service status with quick Pause and Stop buttons.",
+                title = s.permNotifTitle,
+                description = s.permNotifDesc,
                 granted = p.notificationsGranted,
                 required = false,
-                buttonLabel = "Allow Notifications",
+                buttonLabel = s.permNotifBtn,
                 onRequest = onRequestNotifications
             )
 
             PermissionStatusCard(
-                title = "Bluetooth Connect (Android 12+)",
-                description = "Detects connected Bluetooth earphones and TWS earbuds for hardware status display.",
+                title = s.permBtTitle,
+                description = s.permBtDesc,
                 granted = p.bluetoothGranted,
                 required = false,
-                buttonLabel = "Allow Bluetooth",
+                buttonLabel = s.permBtBtn,
                 onRequest = onRequestBluetooth
             )
 
             PermissionStatusCard(
-                title = "Display Over Other Apps",
-                description = "Shows the small floating eye/hand tracking status indicator while using other apps.",
+                title = s.permOverlayTitle,
+                description = s.permOverlayDesc,
                 granted = p.overlayGranted,
                 required = false,
-                buttonLabel = "Grant Overlay Permission",
+                buttonLabel = s.permOverlayBtn,
                 onRequest = onRequestOverlay
             )
 
             PermissionStatusCard(
-                title = "Battery Optimization Guidance",
-                description = "Excluding SmartSense from aggressive battery killing improves background stability for eye tracking & scrolling.",
+                title = s.permBatteryTitle,
+                description = s.permBatteryDesc,
                 granted = p.batteryOptimizationIgnored,
                 required = false,
-                buttonLabel = "Open Battery Exemption",
+                buttonLabel = s.permBatteryBtn,
                 onRequest = onRequestBatteryExemption
             )
 
@@ -299,7 +322,7 @@ fun PermissionsScreen(
             ) {
                 Icon(Icons.Rounded.BatterySaver, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Refresh Permission Status")
+                Text(s.refreshPermBtn)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -314,10 +337,11 @@ fun PrivacyScreen(
     onResetAllData: () -> Unit,
     onBack: () -> Unit
 ) {
+    val s = LocalStrings.current
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Privacy",
-            subtitle = "100% On-Device Computer Vision",
+            title = s.privacyTitle,
+            subtitle = s.privacySub,
             onBack = onBack
         )
 
@@ -328,12 +352,12 @@ fun PrivacyScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionCard(title = "On-Device Privacy Guarantee") {
+            SectionCard(title = s.privacyGuaranteeTitle) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = SmartSenseColors.NeonGreen, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "Your camera never leaves your phone.",
+                        text = s.privacyHeadline,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface
@@ -341,36 +365,32 @@ fun PrivacyScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "• Camera frames are analyzed in memory using bundled MediaPipe Face & Hand Landmarker models.\n" +
-                        "• SmartSense does NOT request INTERNET permission for inference and uploads zero video or photos.\n" +
-                        "• Facial images and biometric photos are never written to disk.\n" +
-                        "• Android cloud backup is disabled so local settings stay on your device.\n" +
-                        "• Camera processing stops completely whenever Eye Control and Finger Control are turned off.",
+                    s.privacyBullets,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
                 )
             }
 
-            SectionCard(title = "Live Sensor Status") {
+            SectionCard(title = s.liveSensorStatus) {
                 StatusRow(
-                    "Camera Active",
-                    if (state.cameraActive) "Yes (on-device)" else "No (released)",
+                    s.cameraActiveLabel,
+                    if (state.cameraActive) s.yesOnDevice else s.noReleased,
                     if (state.cameraActive) SmartSenseColors.AmberWarn else SmartSenseColors.NeonGreen
                 )
                 StatusRow(
-                    "Floating Indicator",
-                    if (state.floatingIndicatorActive) "Visible" else "Hidden",
+                    s.floatingIndicatorLabel,
+                    if (state.floatingIndicatorActive) s.visible else s.hidden,
                     MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            SectionCard(title = "Local Data Controls") {
+            SectionCard(title = s.localDataControls) {
                 OutlinedButton(
                     onClick = onResetCalibration,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Reset Eye & Hand Calibration")
+                    Text(s.resetCalBtn)
                 }
                 Spacer(Modifier.height(8.dp))
                 Button(
@@ -378,7 +398,7 @@ fun PrivacyScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.CoralError)
                 ) {
-                    Text("Reset All Local Settings", color = Color.White)
+                    Text(s.resetAllBtn, color = Color.White)
                 }
             }
         }
@@ -390,6 +410,7 @@ fun AboutScreen(
     onOpenPrivacy: () -> Unit,
     onOpenPermissions: () -> Unit
 ) {
+    val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -398,37 +419,32 @@ fun AboutScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "About SmartSense",
+            text = s.aboutHeading,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        SectionCard(title = "SmartSense – AI Hands-Free Control") {
-            StatusRow("Version", BuildConfig.VERSION_NAME, SmartSenseColors.NeonGreen)
-            StatusRow("Package", BuildConfig.APPLICATION_ID, MaterialTheme.colorScheme.onSurface)
-            StatusRow("AI Runtime", "MediaPipe Tasks Vision (On-Device)", SmartSenseColors.CyanGlow)
-            StatusRow("Models Bundled", "face_landmarker.task + hand_landmarker.task", MaterialTheme.colorScheme.onSurface)
-            StatusRow("Architecture", "Kotlin • Compose • CameraX • Accessibility", MaterialTheme.colorScheme.onSurface)
+        SectionCard(title = "SmartSense – ${s.appSubtitle}") {
+            StatusRow(s.versionLabel, BuildConfig.VERSION_NAME, SmartSenseColors.NeonGreen)
+            StatusRow(s.packageLabel, BuildConfig.APPLICATION_ID, MaterialTheme.colorScheme.onSurface)
+            StatusRow(s.aiRuntimeLabel, "MediaPipe Tasks Vision (On-Device)", SmartSenseColors.CyanGlow)
+            StatusRow(s.modelsBundledLabel, "face_landmarker.task + hand_landmarker.task", MaterialTheme.colorScheme.onSurface)
+            StatusRow(s.archLabel, "Kotlin • Compose • CameraX • Accessibility", MaterialTheme.colorScheme.onSurface)
         }
 
-        SectionCard(title = "Three Independent Control Systems") {
+        SectionCard(title = s.threeSystemsTitle) {
             Text(
-                "1. Eye & Eyelid Gesture Control — Real-time Face Landmarker fusing eye blendshapes and Eye Aspect Ratio (EAR) with anti-false-blink filtering.\n\n" +
-                    "2. Earphone & Headphone Control — MediaSession & AudioDeviceCallback supporting wired, USB-C, Bluetooth, and compatible TWS media buttons.\n\n" +
-                    "3. AI Finger & Hand Gesture Control — Real-time 21-point Hand Landmarker supporting 8 static poses and 4 dynamic directional swipes.",
+                s.threeSystemsBody,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 19.sp
             )
         }
 
-        SectionCard(title = "Compatibility & Limitations") {
+        SectionCard(title = s.compatLimitsTitle) {
             Text(
-                "• Compatible with standard scrollable Android apps (YouTube, Instagram, Facebook, Chrome, Firefox, PDF readers) when AccessibilityService is enabled.\n" +
-                    "• Some secure apps (e.g. banking/DRM screens) block accessibility gestures for security.\n" +
-                    "• Certain Bluetooth/TWS earbuds intercept triple-press, long-press, or volume keys in firmware.\n" +
-                    "• Low lighting, thick glare on glasses, or extreme camera angles can reduce AI landmark confidence.",
+                s.compatLimitsBody,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 18.sp
@@ -437,10 +453,10 @@ fun AboutScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = onOpenPermissions, modifier = Modifier.weight(1f)) {
-                Text("Permissions")
+                Text(s.permissionsTitle)
             }
             OutlinedButton(onClick = onOpenPrivacy, modifier = Modifier.weight(1f)) {
-                Text("Privacy")
+                Text(s.privacyTitle)
             }
         }
 

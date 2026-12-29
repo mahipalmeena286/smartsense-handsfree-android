@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartsense.handsfree.data.model.ControlAction
 import com.smartsense.handsfree.data.model.NormalizedPoint
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 import kotlin.math.PI
 import kotlin.math.cos
@@ -71,6 +72,7 @@ fun SubScreenTopBar(
     subtitle: String? = null,
     onBack: () -> Unit
 ) {
+    val s = LocalStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -80,7 +82,7 @@ fun SubScreenTopBar(
         IconButton(onClick = onBack) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = s.back,
                 tint = MaterialTheme.colorScheme.onBackground
             )
         }
@@ -234,15 +236,16 @@ fun ModeControlCard(
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val s = LocalStrings.current
                     Icon(
                         imageVector = Icons.Rounded.Settings,
-                        contentDescription = "Settings",
+                        contentDescription = s.settings,
                         tint = Color.White,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Settings",
+                        text = s.settings,
                         color = Color.White,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -328,9 +331,10 @@ fun SpeedGauge(
                 )
             }
         }
+        val s = LocalStrings.current
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "Speed: $label",
+            text = "${s.speedLabel}: $label",
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
@@ -401,6 +405,7 @@ fun ActionMappingRow(
     onActionSelected: (ControlAction) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val s = LocalStrings.current
 
     Row(
         modifier = Modifier
@@ -442,7 +447,7 @@ fun ActionMappingRow(
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Text(
-                    text = selectedAction.label,
+                    text = s.controlAction(selectedAction),
                     fontSize = 12.sp,
                     maxLines = 1
                 )
@@ -458,7 +463,7 @@ fun ActionMappingRow(
             ) {
                 ControlAction.entries.forEach { action ->
                     DropdownMenuItem(
-                        text = { Text(action.label) },
+                        text = { Text(s.controlAction(action)) },
                         onClick = {
                             expanded = false
                             onActionSelected(action)
@@ -479,6 +484,7 @@ fun PermissionStatusCard(
     buttonLabel: String,
     onRequest: () -> Unit
 ) {
+    val s = LocalStrings.current
     SectionCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -501,7 +507,7 @@ fun PermissionStatusCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (required) "Required" else "Recommended",
+                        text = if (required) s.required else s.recommended,
                         fontSize = 10.sp,
                         color = if (required) SmartSenseColors.AmberWarn else SmartSenseColors.CyanGlow,
                         fontWeight = FontWeight.SemiBold
@@ -528,7 +534,7 @@ fun PermissionStatusCard(
         } else {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Granted & ready",
+                text = s.grantedAndReady,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = SmartSenseColors.NeonGreen

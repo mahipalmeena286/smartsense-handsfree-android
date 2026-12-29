@@ -52,6 +52,7 @@ import com.smartsense.handsfree.ui.components.EyeLandmarkOverlay
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.StatusRow
 import com.smartsense.handsfree.ui.components.SubScreenTopBar
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 import com.smartsense.handsfree.vision.CameraTrackingManager
 import kotlinx.coroutines.delay
@@ -66,6 +67,7 @@ fun EyeCalibrationScreen(
     onOpenEnroll: () -> Unit,
     onBack: () -> Unit
 ) {
+    val str = LocalStrings.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val eyeSettings = state.settings.eye
@@ -168,8 +170,8 @@ fun EyeCalibrationScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Eye Calibration",
-            subtitle = "MediaPipe Face Landmarker • 100% On-Device",
+            title = str.eyeCalTitle,
+            subtitle = str.eyeCalSub,
             onBack = onBack
         )
 
@@ -234,13 +236,13 @@ fun EyeCalibrationScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "Front camera permission is required for live eye tracking & calibration.",
+                            text = str.camPermReqEye,
                             color = Color.White,
                             fontSize = 13.sp
                         )
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = onRequestCameraPermission) {
-                            Text("Grant Camera Permission")
+                            Text(str.permCamBtn)
                         }
                     }
                 }
@@ -255,13 +257,9 @@ fun EyeCalibrationScreen(
             }
 
             // Fingerprint-Style Eye Enrollment Card
-            SectionCard(title = "Fingerprint-Style Setup") {
+            SectionCard(title = str.fingerprintSetupTitle) {
                 Text(
-                    text = if (eyeSettings.isEnrolled) {
-                        "Verified ✓ — SmartSense remembers your personalized blink timing & thresholds."
-                    } else {
-                        "Required before Eye Control can turn ON. Complete the 4-step camera scan to record & verify your blink."
-                    },
+                    text = if (eyeSettings.isEnrolled) str.eyeEnrolledDesc else str.eyeNotEnrolledDesc,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -274,7 +272,7 @@ fun EyeCalibrationScreen(
                     )
                 ) {
                     Text(
-                        text = if (eyeSettings.isEnrolled) "Re-Record Blink Profile" else "Enroll / Train Blink Now",
+                        text = if (eyeSettings.isEnrolled) str.reRecordBlinkBtn else str.enrollBlinkBtn,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -282,25 +280,25 @@ fun EyeCalibrationScreen(
             }
 
             // Live Eye Metrics Card
-            SectionCard(title = "Live Eye Telemetry") {
+            SectionCard(title = str.liveEyeTelemetry) {
                 StatusRow(
-                    "Face Detected",
-                    if (liveTelemetry.faceDetected) "Yes" else "No",
+                    str.faceDetectedLabel,
+                    if (liveTelemetry.faceDetected) str.yes else str.no,
                     if (liveTelemetry.faceDetected) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
                 )
                 StatusRow("Left Eye EAR / Score", "${"%.3f".format(liveTelemetry.leftEar)} / ${"%.2f".format(liveTelemetry.leftBlinkScore)}", SmartSenseColors.CyanGlow)
                 StatusRow("Right Eye EAR / Score", "${"%.3f".format(liveTelemetry.rightEar)} / ${"%.2f".format(liveTelemetry.rightBlinkScore)}", SmartSenseColors.CyanGlow)
-                StatusRow("Last Gesture", lastDetectedLabel, SmartSenseColors.NeonGreen)
-                StatusRow("Natural Blinks Filtered", "${liveTelemetry.falseBlinksFiltered}", MaterialTheme.colorScheme.onSurface)
+                StatusRow(str.lastGestureLabel, lastDetectedLabel, SmartSenseColors.NeonGreen)
+                StatusRow(str.falseBlinksFiltered, "${liveTelemetry.falseBlinksFiltered}", MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(6.dp))
-                Text("Left Blink Strength", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(str.leftBlinkStrength, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LinearProgressIndicator(
                     progress = { liveTelemetry.leftBlinkScore.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
                     color = if (liveTelemetry.isLeftClosed) SmartSenseColors.AmberWarn else SmartSenseColors.NeonGreen
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("Right Blink Strength", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(str.rightBlinkStrength, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LinearProgressIndicator(
                     progress = { liveTelemetry.rightBlinkScore.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
@@ -309,7 +307,7 @@ fun EyeCalibrationScreen(
             }
 
             // Guided Eye Calibration Card
-            SectionCard(title = "Guided Eye Calibration") {
+            SectionCard(title = str.guidedEyeCalTitle) {
                 val msg = when (calibrationStep) {
                     1 -> "Step 1/2: Keep both eyes relaxed & OPEN ($stepSecondsLeft s)"
                     2 -> "Step 2/2: Close both eyes gently ($stepSecondsLeft s)"
@@ -335,7 +333,7 @@ fun EyeCalibrationScreen(
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.ElectricBlue)
                     ) {
-                        Text("Start Calibration", color = Color.White)
+                        Text(str.startCalibration, color = Color.White)
                     }
                     OutlinedButton(
                         onClick = {
@@ -354,19 +352,19 @@ fun EyeCalibrationScreen(
                             }
                         }
                     ) {
-                        Text("Reset")
+                        Text(str.reset)
                     }
                 }
             }
 
             // Sensitivity & Timing Sliders
-            SectionCard(title = "Blink Sensitivity & Timing") {
+            SectionCard(title = str.blinkSensTimingTitle) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Anti-False-Blink Filter", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(str.antiFalseBlinkTitle, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Switch(
                         checked = eyeSettings.antiFalseBlinkEnabled,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(eye = it.eye.copy(antiFalseBlinkEnabled = v)) } }
@@ -374,28 +372,28 @@ fun EyeCalibrationScreen(
                 }
 
                 SliderRow(
-                    title = "Blink Sensitivity",
+                    title = str.blinkSensTitle,
                     valueLabel = "${(eyeSettings.sensitivity * 100).toInt()}%",
                     value = eyeSettings.sensitivity,
                     range = 0.1f..1.0f
                 ) { v -> onUpdateSettings { it.copy(eye = it.eye.copy(sensitivity = v)) } }
 
                 SliderRow(
-                    title = "Min Intentional Blink Time",
+                    title = str.minBlinkTimeTitle,
                     valueLabel = "${eyeSettings.minBlinkMs} ms",
                     value = eyeSettings.minBlinkMs.toFloat(),
                     range = 80f..350f
                 ) { v -> onUpdateSettings { it.copy(eye = it.eye.copy(minBlinkMs = v.toLong())) } }
 
                 SliderRow(
-                    title = "Long Closure (Pause/Resume)",
+                    title = str.longClosureTitle,
                     valueLabel = "${eyeSettings.longClosureMs} ms",
                     value = eyeSettings.longClosureMs.toFloat(),
                     range = 900f..2800f
                 ) { v -> onUpdateSettings { it.copy(eye = it.eye.copy(longClosureMs = v.toLong())) } }
 
                 SliderRow(
-                    title = "Delay Between Gestures",
+                    title = str.delayBetweenGesturesTitle,
                     valueLabel = "${eyeSettings.gestureCooldownMs} ms",
                     value = eyeSettings.gestureCooldownMs.toFloat(),
                     range = 300f..1800f
@@ -403,11 +401,11 @@ fun EyeCalibrationScreen(
             }
 
             // Individual Eye Gestures
-            SectionCard(title = "Eye Gesture Actions") {
+            SectionCard(title = str.eyeGestureActionsTitle) {
                 EyeGesture.entries.forEach { gesture ->
                     ActionMappingRow(
-                        label = gesture.label,
-                        subtitle = gesture.description,
+                        label = str.eyeGesture(gesture),
+                        subtitle = str.eyeGestureDesc(gesture),
                         enabled = eyeSettings.enabledGestures.contains(gesture),
                         onToggle = { enabled ->
                             onUpdateSettings { s ->

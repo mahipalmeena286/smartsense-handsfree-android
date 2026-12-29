@@ -34,6 +34,7 @@ import com.smartsense.handsfree.data.model.SmartSenseUiState
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.SpeedGauge
 import com.smartsense.handsfree.ui.components.SubScreenTopBar
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 
 @Composable
@@ -45,13 +46,14 @@ fun ScrollSettingsScreen(
     onStopScroll: () -> Unit,
     onBack: () -> Unit
 ) {
+    val str = LocalStrings.current
     val scroll = state.settings.scroll
     val preset = ScrollSpeedPreset.fromFactor(scroll.speedFactor)
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Scroll Settings",
-            subtitle = "Smart Scrolling Engine & Per-App Speeds",
+            title = str.scrollSettingsTitle,
+            subtitle = str.scrollSub,
             onBack = onBack
         )
 
@@ -62,9 +64,9 @@ fun ScrollSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionCard(title = "Optional Auto-Scroll Timer (No Camera)") {
+            SectionCard(title = str.optionalAutoTimerTitle) {
                 Text(
-                    "Note: This runs a timer that scrolls automatically regardless of the camera. Keep OFF if you want Eye/Hand/Earphone-only scrolling.",
+                    str.optionalAutoTimerNote,
                     fontSize = 11.sp,
                     color = SmartSenseColors.AmberWarn
                 )
@@ -76,18 +78,22 @@ fun ScrollSettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Status: ${state.scrollState.label}",
+                            text = "${str.statusPrefix} ${str.scrollState(state.scrollState)}",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = if (state.scrollState == ScrollState.SCROLLING) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (!state.activePackage.isNullOrBlank()) "Last app: ${state.activePackage}" else "Active speed profile: ${preset.label}",
+                            text = if (!state.activePackage.isNullOrBlank()) {
+                                "${str.lastAppPrefix} ${state.activePackage}"
+                            } else {
+                                "${str.activeProfilePrefix} ${str.scrollPreset(preset)}"
+                            },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    SpeedGauge(speedFactor = scroll.speedFactor, label = preset.label)
+                    SpeedGauge(speedFactor = scroll.speedFactor, label = str.scrollPreset(preset))
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -96,13 +102,13 @@ fun ScrollSettingsScreen(
                         onClick = onStartScroll,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.EmeraldMid)
-                    ) { Text("Start", color = Color.White) }
-                    OutlinedButton(onClick = onPauseScroll, modifier = Modifier.weight(1f)) { Text("Pause") }
-                    OutlinedButton(onClick = onStopScroll, modifier = Modifier.weight(1f)) { Text("Stop") }
+                    ) { Text(str.start, color = Color.White) }
+                    OutlinedButton(onClick = onPauseScroll, modifier = Modifier.weight(1f)) { Text(str.pause) }
+                    OutlinedButton(onClick = onStopScroll, modifier = Modifier.weight(1f)) { Text(str.stop) }
                 }
             }
 
-            SectionCard(title = "Global Speed & Direction") {
+            SectionCard(title = str.globalSpeedDirTitle) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -113,27 +119,27 @@ fun ScrollSettingsScreen(
                         FilterChip(
                             selected = preset == p,
                             onClick = { onUpdateSettings { s -> s.copy(scroll = s.scroll.copy(speedFactor = p.speedFactor)) } },
-                            label = { Text(p.label, fontSize = 12.sp) }
+                            label = { Text(str.scrollPreset(p), fontSize = 12.sp) }
                         )
                     }
                 }
 
                 SliderRow(
-                    title = "Fine Speed",
-                    valueLabel = "${(scroll.speedFactor * 100).toInt()}% (${preset.label})",
+                    title = str.fineSpeed,
+                    valueLabel = "${(scroll.speedFactor * 100).toInt()}% (${str.scrollPreset(preset)})",
                     value = scroll.speedFactor,
                     range = 0.1f..1.0f
                 ) { v -> onUpdateSettings { s -> s.copy(scroll = s.scroll.copy(speedFactor = v)) } }
 
                 Spacer(Modifier.height(4.dp))
-                Text("Default Scroll Direction", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(str.defaultScrollDir, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ScrollDirection.entries.forEach { dir ->
                         FilterChip(
                             selected = scroll.direction == dir,
                             onClick = { onUpdateSettings { s -> s.copy(scroll = s.scroll.copy(direction = dir)) } },
-                            label = { Text("Scroll ${dir.label}") }
+                            label = { Text("${str.scrollDirPrefix} ${str.scrollDirection(dir)}") }
                         )
                     }
                 }
@@ -145,8 +151,8 @@ fun ScrollSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Smooth Acceleration Ramp", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Gently ramps up speed when starting continuous scrolling", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(str.smoothAccelTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(str.smoothAccelSub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = scroll.smoothAcceleration,
@@ -155,15 +161,15 @@ fun ScrollSettingsScreen(
                 }
             }
 
-            SectionCard(title = "Safety Controls (Prevent Runaway Scroll)") {
+            SectionCard(title = str.safetyControlsTitle) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Only Scroll Selected Apps", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${scroll.allowedPackages.size} app(s) enabled. Auto-stops in other apps.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(str.onlyScrollSelected, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${scroll.allowedPackages.size} ${str.selectedAutoStopSuffix}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = scroll.restrictToSelectedApps,
@@ -177,8 +183,8 @@ fun ScrollSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Pause When Screen Turns Off", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Stops scrolling immediately when you lock your phone", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(str.pauseScreenOffTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(str.pauseScreenOffSub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = scroll.pauseOnScreenOff,
@@ -186,7 +192,7 @@ fun ScrollSettingsScreen(
                     )
                 }
                 SliderRow(
-                    title = "Auto-Stop Safety Timer",
+                    title = str.autoStopTimer,
                     valueLabel = "${scroll.maxAutoScrollMinutes} min",
                     value = scroll.maxAutoScrollMinutes.toFloat(),
                     range = 1f..60f
@@ -195,9 +201,9 @@ fun ScrollSettingsScreen(
                 }
             }
 
-            SectionCard(title = "Per-App Scrolling Speeds") {
+            SectionCard(title = str.perAppSpeedsTitle) {
                 Text(
-                    "Detected via AccessibilityService when you switch apps so PDFs scroll gently while feeds scroll smoothly.",
+                    str.perAppSpeedsDesc,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -212,7 +218,7 @@ fun ScrollSettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(profile.appName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 Text(
-                                    "${profile.packageName} • ${ScrollSpeedPreset.fromFactor(profile.speedFactor).label}",
+                                    "${profile.packageName} • ${str.scrollPreset(ScrollSpeedPreset.fromFactor(profile.speedFactor))}",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

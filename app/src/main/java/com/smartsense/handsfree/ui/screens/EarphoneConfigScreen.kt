@@ -41,6 +41,7 @@ import com.smartsense.handsfree.ui.components.ActionMappingRow
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.StatusRow
 import com.smartsense.handsfree.ui.components.SubScreenTopBar
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 
 @Composable
@@ -52,13 +53,14 @@ fun EarphoneConfigScreen(
     onTriggerFallbackButton: (EarphoneButton) -> Unit,
     onBack: () -> Unit
 ) {
+    val str = LocalStrings.current
     val ear = state.settings.earphone
     val conn = state.earphoneState
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Earphone Control",
-            subtitle = "Wired, USB-C, Bluetooth & TWS MediaSession",
+            title = str.earphoneControl,
+            subtitle = str.earphoneSub,
             onBack = onBack
         )
 
@@ -70,7 +72,7 @@ fun EarphoneConfigScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Connection status & live Bluetooth diagnostics
-            SectionCard(title = "Connection & Live Signal Diagnostics") {
+            SectionCard(title = str.connDiagnosticsTitle) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -96,36 +98,36 @@ fun EarphoneConfigScreen(
                         )
                     }
                     IconButton(onClick = onRefreshDevices) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh devices")
+                        Icon(Icons.Rounded.Refresh, contentDescription = str.rescanEarphonesBtn)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 StatusRow(
-                    "Accessibility Key Hook",
-                    if (state.permissions.accessibilityEnabled) "Active" else "OFF (Enable in Permissions)",
+                    str.accKeyHookLabel,
+                    if (state.permissions.accessibilityEnabled) str.active else str.inactive,
                     if (state.permissions.accessibilityEnabled) SmartSenseColors.NeonGreen else SmartSenseColors.CoralError
                 )
                 StatusRow(
-                    "Service Running",
-                    if (state.serviceRunning) "Yes" else "No (Tap Acquire below)",
+                    str.serviceRunningLabel,
+                    if (state.serviceRunning) str.yes else str.no,
                     if (state.serviceRunning) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
                 )
                 StatusRow(
-                    "BT Button Focus",
-                    if (conn.mediaFocusActive) "Active (Ready)" else "Inactive — tap Acquire",
+                    str.btFocusLabel,
+                    if (conn.mediaFocusActive) str.active else str.inactive,
                     if (conn.mediaFocusActive) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
                 )
-                StatusRow("Last Button Classified", conn.lastButtonLabel, SmartSenseColors.CyanGlow)
-                StatusRow("Last Raw Hardware Signal", conn.lastRawKeyEvent, MaterialTheme.colorScheme.onSurface)
+                StatusRow(str.lastBtnClassified, conn.lastButtonLabel, SmartSenseColors.CyanGlow)
+                StatusRow(str.lastRawSignal, conn.lastRawKeyEvent, MaterialTheme.colorScheme.onSurface)
                 StatusRow(
-                    "Detected On This Hardware",
-                    if (conn.detectedButtons.isEmpty()) "Press headset buttons to detect" else "${conn.detectedButtons.size} / ${EarphoneButton.entries.size}",
+                    str.detectedOnHardware,
+                    if (conn.detectedButtons.isEmpty()) str.pressHeadsetToDetect else "${conn.detectedButtons.size} / ${EarphoneButton.entries.size}",
                     if (conn.detectedButtons.isNotEmpty()) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (conn.recentRawEvents.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Recent Hardware Events:",
+                        text = str.recentHardwareEvents,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -145,20 +147,20 @@ fun EarphoneConfigScreen(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.ElectricBlue)
                 ) {
-                    Text("Acquire Bluetooth Button Focus", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(str.acquireBtFocusBtn, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
 
             // Hardware Detection Matrix & Timing
-            SectionCard(title = "Button Detection & Timing") {
+            SectionCard(title = str.buttonDetectionTimingTitle) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Hold Bluetooth Button Focus", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Keeps MediaSession active so TWS earbuds route taps here", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(str.holdBtFocusTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(str.holdBtFocusSub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = ear.keepButtonFocus,
@@ -174,7 +176,7 @@ fun EarphoneConfigScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Monitor Volume + / - Keys", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(str.monitorVolumeKeys, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Switch(
                         checked = ear.trackVolumeKeys,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(earphone = it.earphone.copy(trackVolumeKeys = v)) } }
@@ -182,14 +184,14 @@ fun EarphoneConfigScreen(
                 }
 
                 SliderRow(
-                    title = "Multi-Press Window (Double/Triple)",
+                    title = str.multiPressWindow,
                     valueLabel = "${ear.multiTapWindowMs} ms",
                     value = ear.multiTapWindowMs.toFloat(),
                     range = 250f..700f
                 ) { v -> onUpdateSettings { it.copy(earphone = it.earphone.copy(multiTapWindowMs = v.toLong())) } }
 
                 SliderRow(
-                    title = "Long-Press Threshold",
+                    title = str.longPressThreshold,
                     valueLabel = "${ear.longPressMs} ms",
                     value = ear.longPressMs.toFloat(),
                     range = 400f..1200f
@@ -197,12 +199,12 @@ fun EarphoneConfigScreen(
             }
 
             // Custom Button Mapping
-            SectionCard(title = "Custom Button Mapping") {
+            SectionCard(title = str.customButtonMapping) {
                 EarphoneButton.entries.forEach { btn ->
                     val detected = conn.detectedButtons.contains(btn)
                     ActionMappingRow(
-                        label = btn.label + if (detected) " ✓" else "",
-                        subtitle = btn.hardwareNote,
+                        label = str.earphoneButton(btn) + if (detected) " ✓" else "",
+                        subtitle = str.earphoneNote(btn),
                         enabled = ear.enabledButtons.contains(btn),
                         onToggle = { enabled ->
                             onUpdateSettings { s ->
@@ -221,9 +223,9 @@ fun EarphoneConfigScreen(
             }
 
             // Fallback Controls Pad (for headsets with restricted firmware)
-            SectionCard(title = "Fallback Controls (Direct Trigger)") {
+            SectionCard(title = str.fallbackControlsTitle) {
                 Text(
-                    "If your earphone firmware blocks double, triple, or long presses, trigger any mapped action directly here or test your mapping:",
+                    str.fallbackControlsDesc,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -240,7 +242,7 @@ fun EarphoneConfigScreen(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text(btn.label, fontSize = 12.sp, maxLines = 1)
+                                    Text(str.earphoneButton(btn), fontSize = 12.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -249,7 +251,7 @@ fun EarphoneConfigScreen(
             }
 
             // Android / Hardware Restrictions Notice
-            SectionCard(title = "Hardware & Android Limitations") {
+            SectionCard(title = str.hardwareLimitsTitle) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(
                         imageVector = Icons.Rounded.Info,
@@ -259,7 +261,7 @@ fun EarphoneConfigScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Android and earphone manufacturers (especially TWS earbuds) may reserve triple-press or long-press for voice assistants, ANC switching, or vendor apps. When another media app holds audio focus, Android may route media buttons to that app instead. Buttons actually received from your headset appear with a checkmark above.",
+                        text = str.hardwareLimitsDesc,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -274,7 +276,7 @@ fun EarphoneConfigScreen(
             ) {
                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Re-Scan Connected Earphones", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(str.rescanEarphonesBtn, color = Color.White, fontWeight = FontWeight.Bold)
             }
 
             Spacer(Modifier.height(16.dp))

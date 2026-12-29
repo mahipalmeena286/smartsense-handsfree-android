@@ -33,3 +33,11 @@ val bottomNavItems = listOf(
     BottomNavItem(Screen.CalibrateHub, Icons.Rounded.TrackChanges),
     BottomNavItem(Screen.SettingsHub, Icons.Rounded.Settings)
 )
+
+fun Screen.localizedLabel(s: com.smartsense.handsfree.ui.i18n.AppStrings): String = when (this) {
+    Screen.Dashboard -> s.navHome
+    Screen.TargetApps -> s.navApps
+    Screen.CalibrateHub -> s.navCalibrate
+    Screen.SettingsHub -> s.navSettings
+    else -> label
+}

@@ -21,6 +21,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,9 +34,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.smartsense.handsfree.data.model.AppLanguage
 import com.smartsense.handsfree.data.model.ControlMode
+import com.smartsense.handsfree.ui.i18n.LocalStrings
+import com.smartsense.handsfree.ui.i18n.stringsFor
 import com.smartsense.handsfree.ui.navigation.Screen
 import com.smartsense.handsfree.ui.navigation.bottomNavItems
+import com.smartsense.handsfree.ui.navigation.localizedLabel
 import com.smartsense.handsfree.ui.screens.AboutScreen
 import com.smartsense.handsfree.ui.screens.CalibrateHubScreen
 import com.smartsense.handsfree.ui.screens.DashboardScreen
@@ -88,9 +94,25 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val navBackStackEntry by navController.currentBackStackEntryAsState()
             val currentRoute = navBackStackEntry?.destination?.route
+            val appStrings = stringsFor(state.settings.language)
+
+            LaunchedEffect(state.settings.language) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val localeManager = getSystemService(android.app.LocaleManager::class.java)
+                    val desired = when (state.settings.language) {
+                        AppLanguage.SYSTEM -> android.os.LocaleList.getEmptyLocaleList()
+                        AppLanguage.ENGLISH -> android.os.LocaleList.forLanguageTags("en")
+                        AppLanguage.HINDI -> android.os.LocaleList.forLanguageTags("hi")
+                    }
+                    if (localeManager != null && localeManager.applicationLocales != desired) {
+                        localeManager.applicationLocales = desired
+                    }
+                }
+            }
 
             val showBottomBar = bottomNavItems.any { it.screen.route == currentRoute }
 
+            CompositionLocalProvider(LocalStrings provides appStrings) {
             SmartSenseTheme(themeMode = state.settings.themeMode) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -102,6 +124,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 bottomNavItems.forEach { item ->
                                     val selected = currentRoute == item.screen.route
+                                    val navLabel = item.screen.localizedLabel(appStrings)
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = {
@@ -116,12 +139,12 @@ class MainActivity : ComponentActivity() {
                                         icon = {
                                             Icon(
                                                 imageVector = item.icon,
-                                                contentDescription = item.screen.label
+                                                contentDescription = navLabel
                                             )
                                         },
                                         label = {
                                             Text(
-                                                text = item.screen.label,
+                                                text = navLabel,
                                                 fontSize = 11.sp,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                             )
@@ -163,6 +186,10 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onToggleScroll = { orchestrator.toggleAiControl() },
                                 onStopAll = { orchestrator.stopAll() },
+                                onToggleLanguage = {
+                                    val next = if (appStrings.isHindi) AppLanguage.ENGLISH else AppLanguage.HINDI
+                                    orchestrator.updateSettings { it.copy(language = next) }
+                                },
                                 onOpenEyeSettings = { navController.navigate(Screen.EyeCalibration.route) },
                                 onOpenEarphoneSettings = { navController.navigate(Screen.EarphoneConfig.route) },
                                 onOpenHandSettings = { navController.navigate(Screen.HandCalibration.route) },
@@ -378,6 +405,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

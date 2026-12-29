@@ -48,6 +48,7 @@ import com.smartsense.handsfree.ui.components.HandSkeletonOverlay
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.StatusRow
 import com.smartsense.handsfree.ui.components.SubScreenTopBar
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 import com.smartsense.handsfree.vision.CameraTrackingManager
 import com.smartsense.handsfree.vision.HandGestureClassifier
@@ -62,6 +63,7 @@ fun HandCalibrationScreen(
     onOpenEnroll: () -> Unit,
     onBack: () -> Unit
 ) {
+    val str = LocalStrings.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val handSettings = state.settings.hand
@@ -109,8 +111,8 @@ fun HandCalibrationScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         SubScreenTopBar(
-            title = "Hand Gesture Calibration",
-            subtitle = "MediaPipe Hand Landmarker • 21 Landmarks",
+            title = str.handCalTitle,
+            subtitle = str.handCalSub,
             onBack = onBack
         )
 
@@ -170,13 +172,13 @@ fun HandCalibrationScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "Front camera permission is required for live hand gesture tracking.",
+                            text = str.camPermReqHand,
                             color = Color.White,
                             fontSize = 13.sp
                         )
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = onRequestCameraPermission) {
-                            Text("Grant Camera Permission")
+                            Text(str.permCamBtn)
                         }
                     }
                 }
@@ -187,12 +189,12 @@ fun HandCalibrationScreen(
             }
 
             // Fingerprint-Style Hand Enrollment Card
-            SectionCard(title = "Fingerprint-Style Setup") {
+            SectionCard(title = str.fingerprintSetupTitle) {
                 Text(
                     text = if (handSettings.isEnrolled) {
-                        "Verified ✓ — ${handSettings.enrolledTemplates.size} custom hand pose templates remembered on-device."
+                        "${str.handEnrolledPrefix}${handSettings.enrolledTemplates.size}${str.handEnrolledSuffix}"
                     } else {
-                        "Required before Finger Control can turn ON. Complete the 4-step scan to record & verify your exact poses."
+                        str.handNotEnrolledDesc
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -206,7 +208,7 @@ fun HandCalibrationScreen(
                     )
                 ) {
                     Text(
-                        text = if (handSettings.isEnrolled) "Re-Record Hand Poses" else "Enroll / Train Hand Poses Now",
+                        text = if (handSettings.isEnrolled) str.reRecordHandBtn else str.enrollHandBtn,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -214,25 +216,25 @@ fun HandCalibrationScreen(
             }
 
             // Live Hand Telemetry
-            SectionCard(title = "Live Hand Telemetry") {
+            SectionCard(title = str.liveHandTelemetry) {
                 StatusRow(
-                    "Hand Detected",
-                    if (liveTelemetry.handDetected) liveTelemetry.handedness else "None",
+                    str.handDetectedLabel,
+                    if (liveTelemetry.handDetected) liveTelemetry.handedness else str.noneLabel,
                     if (liveTelemetry.handDetected) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
                 )
                 StatusRow(
-                    "Active Pose",
-                    liveTelemetry.currentGesture?.label ?: "—",
+                    str.activePoseLabel,
+                    liveTelemetry.currentGesture?.let { str.handGesture(it) } ?: "—",
                     SmartSenseColors.CyanGlow
                 )
                 StatusRow(
-                    "Last Triggered",
+                    str.lastTriggeredLabel,
                     lastTriggered,
                     SmartSenseColors.NeonGreen
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Recognition Confidence: ${(liveTelemetry.confidence * 100).toInt()}%",
+                    "${str.recognitionConfidence} ${(liveTelemetry.confidence * 100).toInt()}%",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -243,7 +245,7 @@ fun HandCalibrationScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Hold Activation Progress",
+                    str.holdActivationProgress,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -265,7 +267,7 @@ fun HandCalibrationScreen(
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.VioletBright)
                     ) {
-                        Text("Calibrate Current Hand", color = Color.White)
+                        Text(str.calibrateCurrentHand, color = Color.White)
                     }
                     OutlinedButton(
                         onClick = {
@@ -275,19 +277,19 @@ fun HandCalibrationScreen(
                             }
                         }
                     ) {
-                        Text("Reset")
+                        Text(str.reset)
                     }
                 }
             }
 
             // Detection & Anti-Accidental Settings
-            SectionCard(title = "Detection & Sensitivity") {
+            SectionCard(title = str.detectSensTitle) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Detect Left Hand", fontSize = 14.sp)
+                    Text(str.detectLeftHand, fontSize = 14.sp)
                     Switch(
                         checked = handSettings.detectLeftHand,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(hand = it.hand.copy(detectLeftHand = v)) } }
@@ -298,7 +300,7 @@ fun HandCalibrationScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Detect Right Hand", fontSize = 14.sp)
+                    Text(str.detectRightHand, fontSize = 14.sp)
                     Switch(
                         checked = handSettings.detectRightHand,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(hand = it.hand.copy(detectRightHand = v)) } }
@@ -309,7 +311,7 @@ fun HandCalibrationScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Anti-Accidental Hold Delay", fontSize = 14.sp)
+                    Text(str.antiAccidentalHold, fontSize = 14.sp)
                     Switch(
                         checked = handSettings.antiAccidentalEnabled,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(hand = it.hand.copy(antiAccidentalEnabled = v)) } }
@@ -317,28 +319,28 @@ fun HandCalibrationScreen(
                 }
 
                 SliderRow(
-                    title = "Gesture Sensitivity",
+                    title = str.gestureSensitivity,
                     valueLabel = "${(handSettings.sensitivity * 100).toInt()}%",
                     value = handSettings.sensitivity,
                     range = 0.1f..1.0f
                 ) { v -> onUpdateSettings { it.copy(hand = it.hand.copy(sensitivity = v)) } }
 
                 SliderRow(
-                    title = "Minimum Confidence",
+                    title = str.minConfidence,
                     valueLabel = "${(handSettings.minConfidence * 100).toInt()}%",
                     value = handSettings.minConfidence,
                     range = 0.4f..0.95f
                 ) { v -> onUpdateSettings { it.copy(hand = it.hand.copy(minConfidence = v)) } }
 
                 SliderRow(
-                    title = "Activation Hold Delay",
+                    title = str.activationHoldDelay,
                     valueLabel = "${handSettings.activationDelayMs} ms",
                     value = handSettings.activationDelayMs.toFloat(),
                     range = 150f..1000f
                 ) { v -> onUpdateSettings { it.copy(hand = it.hand.copy(activationDelayMs = v.toLong())) } }
 
                 SliderRow(
-                    title = "Gesture Cooldown",
+                    title = str.gestureCooldown,
                     valueLabel = "${handSettings.gestureCooldownMs} ms",
                     value = handSettings.gestureCooldownMs.toFloat(),
                     range = 300f..1800f
@@ -346,11 +348,11 @@ fun HandCalibrationScreen(
             }
 
             // All 12 Gestures Customization
-            SectionCard(title = "All 12 Hand Gestures") {
+            SectionCard(title = str.all12HandGesturesTitle) {
                 HandGesture.entries.forEach { gesture ->
                     ActionMappingRow(
-                        label = gesture.label,
-                        subtitle = if (gesture.isDynamic) "Dynamic finger movement" else "Static hand pose",
+                        label = str.handGesture(gesture),
+                        subtitle = if (gesture.isDynamic) str.dynamicMovement else str.staticPose,
                         enabled = handSettings.enabledGestures.contains(gesture),
                         onToggle = { enabled ->
                             onUpdateSettings { s ->

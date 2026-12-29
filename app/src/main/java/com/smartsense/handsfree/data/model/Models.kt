@@ -104,6 +104,12 @@ enum class AppThemeMode(val label: String) {
     SYSTEM("System")
 }
 
+enum class AppLanguage(val label: String, val tag: String) {
+    SYSTEM("System", ""),
+    ENGLISH("English", "en"),
+    HINDI("हिन्दी", "hi")
+}
+
 enum class ScrollState(val label: String) {
     IDLE("Ready"),
     WAITING_FOR_APP("Waiting for App"),
@@ -237,6 +243,7 @@ data class PrioritySettings(
 
 data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val language: AppLanguage = AppLanguage.SYSTEM,
     val eye: EyeSettings = EyeSettings(),
     val hand: HandSettings = HandSettings(),
     val earphone: EarphoneSettings = EarphoneSettings(),

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">SmartSense</string>
+    <string name="app_full_name">SmartSense – AI हैंड्स-फ्री कंट्रोल</string>
+    <string name="accessibility_service_label">SmartSense हैंड्स-फ्री कंट्रोल</string>
+    <string name="accessibility_service_description">आपकी जानबूझकर की गई पलक झपकाने (blink), हाथ के इशारों या ईयरफोन बटन से स्मूद स्क्रॉलिंग और नेविगेशन (Back, Home, Recents, Notifications) करने की अनुमति देता है। सारा कैमरा प्रोसेसिंग 100% आपके फोन के अंदर होता है; कोई फोटो या वीडियो कहीं अपलोड या सेव नहीं होता।</string>
+    <string name="notification_channel_name">SmartSense कंट्रोल सर्विस</string>
+    <string name="notification_channel_desc">सक्रिय आई ट्रैकिंग, हैंड जेस्चर, ईयरफोन और स्क्रॉलिंग की स्थिति दिखाता है।</string>
+</resources>

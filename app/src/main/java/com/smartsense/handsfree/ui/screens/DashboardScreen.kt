@@ -64,6 +64,7 @@ import com.smartsense.handsfree.data.model.SmartSenseUiState
 import com.smartsense.handsfree.ui.components.ModeControlCard
 import com.smartsense.handsfree.ui.components.SectionCard
 import com.smartsense.handsfree.ui.components.SpeedGauge
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 
 @Composable
@@ -72,6 +73,7 @@ fun DashboardScreen(
     onToggleMode: (ControlMode, Boolean) -> Unit,
     onToggleScroll: () -> Unit,
     onStopAll: () -> Unit,
+    onToggleLanguage: () -> Unit,
     onOpenEyeSettings: () -> Unit,
     onOpenEarphoneSettings: () -> Unit,
     onOpenHandSettings: () -> Unit,
@@ -80,15 +82,16 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenPermissions: () -> Unit
 ) {
+    val s = LocalStrings.current
     val isScrolling = state.scrollState == ScrollState.SCROLLING
     val isWaitingForApp = state.scrollState == ScrollState.WAITING_FOR_APP
     val isScrollArmed = isScrolling || isWaitingForApp
     val scrollPreset = ScrollSpeedPreset.fromFactor(state.activeAppSpeedFactor)
 
     val activeModes = buildList {
-        if (state.settings.eye.enabled) add("Eye")
-        if (state.settings.earphone.enabled) add("Earphone")
-        if (state.settings.hand.enabled) add("Finger")
+        if (state.settings.eye.enabled) add(if (s.isHindi) "आँख" else "Eye")
+        if (state.settings.earphone.enabled) add(if (s.isHindi) "ईयरफोन" else "Earphone")
+        if (state.settings.hand.enabled) add(if (s.isHindi) "हाथ" else "Finger")
     }
 
     val pulseTransition = rememberInfiniteTransition(label = "pulse")
@@ -121,7 +124,7 @@ fun DashboardScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = s.settings,
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -142,12 +145,29 @@ fun DashboardScreen(
                     fontSize = 26.sp,
                     letterSpacing = (-0.5).sp
                 )
-                Text(
-                    text = "AI Hands-Free Control",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = s.appSubtitle,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = if (s.isHindi) "EN" else "हिं",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SmartSenseColors.CyanGlow,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(SmartSenseColors.CyanGlow.copy(alpha = 0.14f))
+                            .border(1.dp, SmartSenseColors.CyanGlow.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .clickable { onToggleLanguage() }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
 
             Box(
@@ -169,7 +189,7 @@ fun DashboardScreen(
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = if (state.permissions.allCoreGranted) "READY" else "SETUP",
+                    text = if (state.permissions.allCoreGranted) s.ready else s.setup,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (state.permissions.allCoreGranted) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
@@ -198,22 +218,22 @@ fun DashboardScreen(
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Setup Required",
+                        text = s.setupRequiredTitle,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = buildList {
-                            if (!state.permissions.cameraGranted) add("Camera")
-                            if (!state.permissions.accessibilityEnabled) add("Accessibility")
-                        }.joinToString(" & ") + " needed for hands-free control.",
+                            if (!state.permissions.cameraGranted) add(if (s.isHindi) "कैमरा" else "Camera")
+                            if (!state.permissions.accessibilityEnabled) add(if (s.isHindi) "एक्सेसिबिलिटी" else "Accessibility")
+                        }.joinToString(" & ") + " " + s.neededForHandsFree,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Text(
-                    text = "Fix →",
+                    text = s.fixArrow,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = SmartSenseColors.AmberWarn
@@ -223,20 +243,20 @@ fun DashboardScreen(
 
         // 1. Eye Control Card (Electric Blue)
         ModeControlCard(
-            title = "Eye Control",
+            title = s.eyeControl,
             statusText = when {
-                !state.settings.eye.isEnrolled -> "Setup required — tap switch to train"
-                !state.settings.eye.enabled -> "Disabled (Verified ✓)"
-                !state.permissions.cameraGranted -> "Camera permission needed"
+                !state.settings.eye.isEnrolled -> s.setupRequiredTapTrain
+                !state.settings.eye.enabled -> s.disabledVerified
+                !state.permissions.cameraGranted -> s.camPermNeeded
                 state.eyeTelemetry.faceDetected -> state.eyeTelemetry.statusText
-                else -> "Waiting for face..."
+                else -> s.waitingForFace
             },
             detectionText = when {
-                !state.settings.eye.isEnrolled -> "Enroll Req"
-                state.settings.eye.enabled && state.eyeTelemetry.faceDetected -> "Eye Detected"
-                else -> "Verified ✓"
+                !state.settings.eye.isEnrolled -> s.enrollReq
+                state.settings.eye.enabled && state.eyeTelemetry.faceDetected -> s.eyeDetected
+                else -> s.verifiedBadge
             },
-            permissionText = if (state.permissions.cameraGranted) "Cam OK" else "No Cam",
+            permissionText = if (state.permissions.cameraGranted) s.camOk else s.noCam,
             permissionOk = state.permissions.cameraGranted,
             enabled = state.settings.eye.enabled,
             icon = Icons.Rounded.RemoveRedEye,
@@ -248,18 +268,18 @@ fun DashboardScreen(
 
         // 2. Earphone Control Card (Emerald Green)
         ModeControlCard(
-            title = "Earphone Control",
+            title = s.earphoneControl,
             statusText = when {
-                !state.settings.earphone.enabled -> "Disabled"
-                state.earphoneState.isConnected -> "Connected: ${state.earphoneState.deviceName}"
-                else -> "Ready (no headset)"
+                !state.settings.earphone.enabled -> s.disabled
+                state.earphoneState.isConnected -> "${s.connectedPrefix}${state.earphoneState.deviceName}"
+                else -> s.readyNoHeadset
             },
             detectionText = if (state.earphoneState.detectedButtons.isNotEmpty()) {
-                "${state.earphoneState.detectedButtons.size} btn detected"
+                "${state.earphoneState.detectedButtons.size} ${s.btnDetectedSuffix}"
             } else {
                 state.earphoneState.connectionType
             },
-            permissionText = if (state.permissions.bluetoothGranted) "BT OK" else "BT Req",
+            permissionText = if (state.permissions.bluetoothGranted) s.btOk else s.btReq,
             permissionOk = state.permissions.bluetoothGranted,
             enabled = state.settings.earphone.enabled,
             icon = Icons.Rounded.Headphones,
@@ -271,20 +291,20 @@ fun DashboardScreen(
 
         // 3. Finger Control Card (Royal Violet)
         ModeControlCard(
-            title = "Finger Control",
+            title = s.fingerControl,
             statusText = when {
-                !state.settings.hand.isEnrolled -> "Setup required — tap switch to train"
-                !state.settings.hand.enabled -> "Disabled (Verified ✓)"
-                !state.permissions.cameraGranted -> "Camera permission needed"
+                !state.settings.hand.isEnrolled -> s.setupRequiredTapTrain
+                !state.settings.hand.enabled -> s.disabledVerified
+                !state.permissions.cameraGranted -> s.camPermNeeded
                 state.handTelemetry.handDetected -> state.handTelemetry.statusText
-                else -> "Matching enrolled poses..."
+                else -> s.matchingEnrolledPoses
             },
             detectionText = when {
-                !state.settings.hand.isEnrolled -> "Enroll Req"
-                state.settings.hand.enabled && state.handTelemetry.handDetected -> "${state.handTelemetry.handedness} Hand"
-                else -> "Verified ✓"
+                !state.settings.hand.isEnrolled -> s.enrollReq
+                state.settings.hand.enabled && state.handTelemetry.handDetected -> "${state.handTelemetry.handedness} ${s.handSuffix}"
+                else -> s.verifiedBadge
             },
-            permissionText = if (state.permissions.cameraGranted) "Cam OK" else "No Cam",
+            permissionText = if (state.permissions.cameraGranted) s.camOk else s.noCam,
             permissionOk = state.permissions.cameraGranted,
             enabled = state.settings.hand.enabled,
             icon = Icons.Rounded.BackHand,
@@ -307,30 +327,30 @@ fun DashboardScreen(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Apps,
-                contentDescription = "Target Apps",
+                contentDescription = s.targetAppsTitle,
                 tint = SmartSenseColors.CyanGlow,
                 modifier = Modifier.size(26.dp)
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Target Apps (YouTube, Instagram...)",
+                    text = s.targetAppsCardTitle,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = if (state.settings.scroll.restrictToSelectedApps) {
-                        "${state.settings.scroll.allowedPackages.size} selected • Auto-stops in other apps"
+                        "${state.settings.scroll.allowedPackages.size} ${s.selectedAutoStopSuffix}"
                     } else {
-                        "All apps enabled (except SmartSense & Lockscreen)"
+                        s.allAppsEnabledNote
                     },
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(
-                text = "Select →",
+                text = s.selectArrow,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = SmartSenseColors.CyanGlow
@@ -353,7 +373,7 @@ fun DashboardScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Live Status",
+                            text = s.liveStatus,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -363,28 +383,28 @@ fun DashboardScreen(
 
                     LiveMetricRow(
                         icon = Icons.Rounded.Videocam,
-                        label = "Camera:",
+                        label = s.cameraLabel,
                         value = if (state.cameraActive) {
                             val fps = maxOf(state.eyeTelemetry.fps, state.handTelemetry.fps)
-                            if (fps > 0.1f) "Active (${"%.0f".format(fps)} FPS)" else "Active (On-Device)"
-                        } else "Standby",
+                            if (fps > 0.1f) "${s.active} (${"%.0f".format(fps)} FPS)" else s.activeOnDevice
+                        } else s.standby,
                         valueColor = if (state.cameraActive) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(5.dp))
                     LiveMetricRow(
                         icon = Icons.Rounded.Headphones,
-                        label = "Earphone:",
-                        value = if (state.earphoneState.isConnected) "Connected" else "Disconnected",
+                        label = s.earphoneLabel,
+                        value = if (state.earphoneState.isConnected) s.connected else s.disconnected,
                         valueColor = if (state.earphoneState.isConnected) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(5.dp))
                     LiveMetricRow(
                         icon = Icons.Rounded.SwapVert,
-                        label = "Timer Scroll:",
+                        label = s.timerScrollLabel,
                         value = when (state.scrollState) {
-                            ScrollState.SCROLLING -> "AUTO TIMER ON"
-                            ScrollState.WAITING_FOR_APP -> "Timer Waiting"
-                            else -> "Off (AI Only)"
+                            ScrollState.SCROLLING -> s.autoTimerOn
+                            ScrollState.WAITING_FOR_APP -> s.timerWaiting
+                            else -> s.offAiOnly
                         },
                         valueColor = when (state.scrollState) {
                             ScrollState.SCROLLING, ScrollState.WAITING_FOR_APP -> SmartSenseColors.AmberWarn
@@ -394,8 +414,8 @@ fun DashboardScreen(
                     Spacer(Modifier.height(5.dp))
                     LiveMetricRow(
                         icon = Icons.Rounded.Equalizer,
-                        label = "Modes:",
-                        value = if (activeModes.isEmpty()) "None active" else activeModes.joinToString(" + "),
+                        label = s.modesLabel,
+                        value = if (activeModes.isEmpty()) s.noneActive else activeModes.joinToString(" + "),
                         valueColor = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -404,7 +424,7 @@ fun DashboardScreen(
 
                 SpeedGauge(
                     speedFactor = state.activeAppSpeedFactor,
-                    label = scrollPreset.label,
+                    label = s.scrollPreset(scrollPreset),
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { onOpenScrollSettings() }
@@ -443,14 +463,14 @@ fun DashboardScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Speed,
-                        contentDescription = "Scroll Speed",
+                        contentDescription = s.scrollSettingsTitle,
                         tint = SmartSenseColors.CyanGlow,
                         modifier = Modifier.size(26.dp)
                     )
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Speed",
+                    text = s.speedShort,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -478,7 +498,7 @@ fun DashboardScreen(
                 ) {
                     Icon(
                         imageVector = if (isAiActive) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isAiActive) "Stop" else "Start AI Control",
+                        contentDescription = if (isAiActive) s.stop else s.startAiControl,
                         tint = Color.White,
                         modifier = Modifier.size(44.dp)
                     )
@@ -486,10 +506,10 @@ fun DashboardScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = when {
-                        isScrolling -> "Stop Timer Scroll"
-                        isWaitingForApp -> "Timer Waiting"
-                        state.serviceRunning -> "AI Control Active"
-                        else -> "Start AI Control"
+                        isScrolling -> s.stopTimerScroll
+                        isWaitingForApp -> s.timerWaiting
+                        state.serviceRunning -> s.aiControlActive
+                        else -> s.startAiControl
                     },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -509,14 +529,14 @@ fun DashboardScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Stop,
-                        contentDescription = "Stop All",
+                        contentDescription = s.stop,
                         tint = SmartSenseColors.CoralError,
                         modifier = Modifier.size(26.dp)
                     )
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Stop",
+                    text = s.stop,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -542,8 +562,8 @@ fun DashboardScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Last: ${latest.source.label} • ${latest.triggerLabel} → ${latest.action.label}" +
-                        if (latest.suppressed) " (filtered)" else "",
+                    text = "${s.lastPrefix} ${s.controlMode(latest.source)} • ${latest.triggerLabel} → ${s.controlAction(latest.action)}" +
+                        if (latest.suppressed) " ${s.filteredTag}" else "",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1

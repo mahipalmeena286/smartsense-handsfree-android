@@ -18,8 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +57,7 @@ import com.smartsense.handsfree.data.model.PerAppScrollProfile
 import com.smartsense.handsfree.data.model.ScrollSpeedPreset
 import com.smartsense.handsfree.data.model.SmartSenseUiState
 import com.smartsense.handsfree.ui.components.SectionCard
+import com.smartsense.handsfree.ui.i18n.LocalStrings
 import com.smartsense.handsfree.ui.theme.SmartSenseColors
 
 @Composable
@@ -66,6 +67,7 @@ fun TargetAppsScreen(
     onToggleApp: (packageName: String, enabled: Boolean) -> Unit,
     onLaunchAndScroll: (packageName: String) -> Unit
 ) {
+    val s = LocalStrings.current
     val context = LocalContext.current
     val scroll = state.settings.scroll
 
@@ -103,13 +105,13 @@ fun TargetAppsScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(
-            text = "Target Apps",
+            text = s.targetAppsTitle,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Choose exactly which apps SmartSense can scroll (Instagram, YouTube, Chrome, etc.).",
+            text = s.targetAppsSubtitle,
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -124,16 +126,16 @@ fun TargetAppsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Only Work in Selected Apps",
+                        text = s.onlyWorkSelectedApps,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (scroll.restrictToSelectedApps) {
-                            "Safe mode ON: ${scroll.allowedPackages.size} allowed app(s). Auto-pauses everywhere else."
+                            "${s.safeModeOnPrefix} ${scroll.allowedPackages.size} ${s.selectedAutoStopSuffix}"
                         } else {
-                            "Active in all apps except SmartSense, Settings & Lockscreen."
+                            s.activeInAllAppsNote
                         },
                         fontSize = 11.sp,
                         color = if (scroll.restrictToSelectedApps) SmartSenseColors.NeonGreen else SmartSenseColors.AmberWarn
@@ -142,8 +144,8 @@ fun TargetAppsScreen(
                 Switch(
                     checked = scroll.restrictToSelectedApps,
                     onCheckedChange = { enabled ->
-                        onUpdateSettings { s ->
-                            s.copy(scroll = s.scroll.copy(restrictToSelectedApps = enabled))
+                        onUpdateSettings { st ->
+                            st.copy(scroll = st.scroll.copy(restrictToSelectedApps = enabled))
                         }
                     },
                     colors = SwitchDefaults.colors(
@@ -160,7 +162,7 @@ fun TargetAppsScreen(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search installed apps...") },
+            placeholder = { Text(s.searchAppsHint) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp)
@@ -172,20 +174,20 @@ fun TargetAppsScreen(
             FilterChip(
                 selected = filterTab == 0,
                 onClick = { filterTab = 0 },
-                label = { Text("All (${installedApps.size})") }
+                label = { Text("${s.tabAll} (${installedApps.size})") }
             )
             FilterChip(
                 selected = filterTab == 1,
                 onClick = { filterTab = 1 },
                 label = {
                     val count = installedApps.count { scroll.allowedPackages.contains(it.packageName) }
-                    Text("Selected ($count)")
+                    Text("${s.tabSelected} ($count)")
                 }
             )
             FilterChip(
                 selected = filterTab == 2,
                 onClick = { filterTab = 2 },
-                label = { Text("Popular") }
+                label = { Text(s.tabPopular) }
             )
         }
 
@@ -198,7 +200,7 @@ fun TargetAppsScreen(
         } else if (filteredApps.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = if (filterTab == 1) "No selected apps installed. Switch to 'All' to pick apps." else "No matching apps found.",
+                    text = if (filterTab == 1) s.noSelectedAppsInstalled else s.noMatchingApps,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -260,7 +262,7 @@ fun TargetAppsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (isEnabled) "Enabled • Speed: ${preset.label}" else app.packageName,
+                                    text = if (isEnabled) "${s.enabled} • ${s.speedLabel}: ${s.scrollPreset(preset)}" else app.packageName,
                                     fontSize = 11.sp,
                                     color = if (isEnabled) SmartSenseColors.NeonGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -286,7 +288,7 @@ fun TargetAppsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Scroll speed: ${(speedFactor * 100).toInt()}%",
+                                        text = "${s.scrollSpeedPrefix} ${(speedFactor * 100).toInt()}%",
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -294,8 +296,8 @@ fun TargetAppsScreen(
                                         value = speedFactor,
                                         valueRange = 0.1f..1.0f,
                                         onValueChange = { newSpeed ->
-                                            onUpdateSettings { s ->
-                                                val list = s.scroll.perAppProfiles.toMutableList()
+                                            onUpdateSettings { st ->
+                                                val list = st.scroll.perAppProfiles.toMutableList()
                                                 val idx = list.indexOfFirst { it.packageName == app.packageName }
                                                 val updated = PerAppScrollProfile(
                                                     packageName = app.packageName,
@@ -304,7 +306,7 @@ fun TargetAppsScreen(
                                                     enabled = true
                                                 )
                                                 if (idx >= 0) list[idx] = updated else list.add(updated)
-                                                s.copy(scroll = s.scroll.copy(perAppProfiles = list))
+                                                st.copy(scroll = st.scroll.copy(perAppProfiles = list))
                                             }
                                         }
                                     )
@@ -316,9 +318,9 @@ fun TargetAppsScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = SmartSenseColors.ElectricBlue)
                                 ) {
-                                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+                                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Open", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(s.open, fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

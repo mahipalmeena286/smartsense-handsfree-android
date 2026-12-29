@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.smartsense.handsfree.data.model.AppLanguage
 import com.smartsense.handsfree.data.model.AppSettings
 import com.smartsense.handsfree.data.model.AppThemeMode
 import com.smartsense.handsfree.data.model.ControlAction
@@ -36,6 +37,7 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
 
         // Eye
         val EYE_ENABLED = booleanPreferencesKey("eye_enabled")
@@ -182,6 +184,9 @@ class SettingsRepository(private val context: Context) {
             themeMode = p[Keys.THEME_MODE]
                 ?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
                 ?: AppThemeMode.DARK,
+            language = p[Keys.APP_LANGUAGE]
+                ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+                ?: AppLanguage.SYSTEM,
             eye = EyeSettings(
                 enabled = p[Keys.EYE_ENABLED] ?: false,
                 sensitivity = p[Keys.EYE_SENSITIVITY] ?: 0.40f,
@@ -255,6 +260,7 @@ class SettingsRepository(private val context: Context) {
         s: AppSettings
     ) {
         p[Keys.THEME_MODE] = s.themeMode.name
+        p[Keys.APP_LANGUAGE] = s.language.name
 
         p[Keys.EYE_ENABLED] = s.eye.enabled
         p[Keys.EYE_SENSITIVITY] = s.eye.sensitivity
