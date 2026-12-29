@@ -59,6 +59,7 @@ fun HandCalibrationScreen(
     onLocalHandTelemetry: (HandTelemetry) -> Unit,
     onCalibrationModeChanged: (Boolean) -> Unit,
     onRequestCameraPermission: () -> Unit,
+    onOpenEnroll: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -183,6 +184,33 @@ fun HandCalibrationScreen(
 
             if (!localCameraError.isNullOrBlank()) {
                 Text(localCameraError!!, color = SmartSenseColors.CoralError, fontSize = 12.sp)
+            }
+
+            // Fingerprint-Style Hand Enrollment Card
+            SectionCard(title = "Fingerprint-Style Setup") {
+                Text(
+                    text = if (handSettings.isEnrolled) {
+                        "Verified ✓ — ${handSettings.enrolledTemplates.size} custom hand pose templates remembered on-device."
+                    } else {
+                        "Required before Finger Control can turn ON. Complete the 4-step scan to record & verify your exact poses."
+                    },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onOpenEnroll,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (handSettings.isEnrolled) SmartSenseColors.EmeraldMid else SmartSenseColors.VioletBright
+                    )
+                ) {
+                    Text(
+                        text = if (handSettings.isEnrolled) "Re-Record Hand Poses" else "Enroll / Train Hand Poses Now",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             // Live Hand Telemetry

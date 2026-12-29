@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BackHand
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
@@ -55,6 +56,8 @@ import com.smartsense.handsfree.ui.theme.SmartSenseColors
 @Composable
 fun CalibrateHubScreen(
     state: SmartSenseUiState,
+    onOpenEyeEnroll: () -> Unit,
+    onOpenHandEnroll: () -> Unit,
     onOpenEyeCalibration: () -> Unit,
     onOpenHandCalibration: () -> Unit,
     onOpenEarphoneConfig: () -> Unit
@@ -67,30 +70,50 @@ fun CalibrateHubScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Calibrate & Test",
+            text = "Calibrate & Train",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Tune on-device AI detection for your face, hands, and earphone hardware.",
+            text = "Train your exact eye blinks & hand poses (fingerprint-style) before enabling control.",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         NavTileCard(
+            icon = Icons.Rounded.Fingerprint,
+            iconTint = if (state.settings.eye.isEnrolled) SmartSenseColors.NeonGreen else SmartSenseColors.ElectricBlue,
+            title = "Train Eye Blink (Required)",
+            subtitle = if (state.settings.eye.isEnrolled) "Verified ✓ • Tap to re-record your blink" else "Not enrolled • Complete 4-step scan to unlock",
+            onClick = onOpenEyeEnroll
+        )
+
+        NavTileCard(
+            icon = Icons.Rounded.Fingerprint,
+            iconTint = if (state.settings.hand.isEnrolled) SmartSenseColors.NeonGreen else SmartSenseColors.VioletBright,
+            title = "Train Hand Poses (Required)",
+            subtitle = if (state.settings.hand.isEnrolled) {
+                "Verified ✓ • ${state.settings.hand.enrolledTemplates.size} poses remembered"
+            } else {
+                "Not enrolled • Complete 4-step scan to unlock"
+            },
+            onClick = onOpenHandEnroll
+        )
+
+        NavTileCard(
             icon = Icons.Rounded.RemoveRedEye,
             iconTint = SmartSenseColors.ElectricBlue,
-            title = "Eye Calibration",
-            subtitle = if (state.settings.eye.isCalibrated) "Calibrated • EAR baseline saved" else "Run 6s eye open/closed calibration",
+            title = "Eye Sensitivity & Settings",
+            subtitle = if (state.settings.eye.isCalibrated) "Calibrated • EAR baseline saved" else "Fine-tune blink sensitivity & mappings",
             onClick = onOpenEyeCalibration
         )
 
         NavTileCard(
             icon = Icons.Rounded.BackHand,
             iconTint = SmartSenseColors.VioletBright,
-            title = "Hand Gesture Calibration",
-            subtitle = if (state.settings.hand.isCalibrated) "Calibrated • 12 gestures ready" else "Test 21-point skeleton & swipe detection",
+            title = "Hand Gesture Settings",
+            subtitle = if (state.settings.hand.isCalibrated) "Calibrated • Template + 12 gestures" else "Inspect skeleton & gesture thresholds",
             onClick = onOpenHandCalibration
         )
 

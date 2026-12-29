@@ -134,6 +134,7 @@ data class EyeSettings(
     val calibratedOpenBlendshape: Float = 0.10f,
     val calibratedClosedBlendshape: Float = 0.78f,
     val isCalibrated: Boolean = false,
+    val isEnrolled: Boolean = false,           // Must complete fingerprint-style enrollment + verification to enable
     val enabledGestures: Set<EyeGesture> = EyeGesture.entries.toSet(),
     val actionMap: Map<EyeGesture, ControlAction> = EyeGesture.entries.associateWith { it.defaultAction }
 )
@@ -141,15 +142,18 @@ data class EyeSettings(
 data class HandSettings(
     val enabled: Boolean = false,
     val sensitivity: Float = 0.55f,            // 0.1 .. 1.0
-    val minConfidence: Float = 0.68f,          // MediaPipe detection confidence
-    val activationDelayMs: Long = 480L,        // Hold duration before static gesture fires
+    val minConfidence: Float = 0.60f,          // MediaPipe detection confidence
+    val activationDelayMs: Long = 420L,        // Hold duration before static gesture fires
     val gestureCooldownMs: Long = 1000L,       // Delay between triggers
     val swipeThreshold: Float = 0.15f,         // Normalized displacement for swipe
     val detectLeftHand: Boolean = true,
     val detectRightHand: Boolean = true,
     val antiAccidentalEnabled: Boolean = true,
     val isCalibrated: Boolean = false,
+    val isEnrolled: Boolean = false,           // Must complete fingerprint-style enrollment + verification to enable
     val calibratedScale: Float = 1.0f,
+    val templateMatchThreshold: Float = 0.87f,
+    val enrolledTemplates: Map<ControlAction, List<Float>> = emptyMap(),
     val enabledGestures: Set<HandGesture> = HandGesture.entries.toSet(),
     val actionMap: Map<HandGesture, ControlAction> = HandGesture.entries.associateWith { it.defaultAction }
 )
@@ -274,6 +278,8 @@ data class HandTelemetry(
     val handDetected: Boolean = false,
     val handedness: String = "None",
     val currentGesture: HandGesture? = null,
+    val matchedAction: ControlAction? = null,
+    val templateSimilarity: Float = 0f,
     val confidence: Float = 0f,
     val holdProgress: Float = 0f,
     val lastGesture: HandGesture? = null,

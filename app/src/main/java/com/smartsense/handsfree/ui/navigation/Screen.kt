@@ -14,6 +14,8 @@ sealed class Screen(val route: String, val label: String) {
     data object SettingsHub : Screen("settings", "Settings")
     data object About : Screen("about", "About")
 
+    data object EyeEnroll : Screen("eye_enroll", "Enroll Eye Control")
+    data object HandEnroll : Screen("hand_enroll", "Enroll Hand Control")
     data object EyeCalibration : Screen("eye_calibration", "Eye Calibration")
     data object HandCalibration : Screen("hand_calibration", "Hand Calibration")
     data object EarphoneConfig : Screen("earphone_config", "Earphone Control")

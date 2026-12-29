@@ -14,6 +14,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import com.smartsense.handsfree.data.model.ControlAction
 import com.smartsense.handsfree.data.model.EyeGesture
 import com.smartsense.handsfree.data.model.EyeSettings
 import com.smartsense.handsfree.data.model.EyeTelemetry
@@ -41,11 +42,12 @@ class CameraTrackingManager(
     private val onHandTelemetry: (HandTelemetry) -> Unit,
     private val onEyeGesture: (EyeGesture) -> Unit,
     private val onHandGesture: (HandGesture) -> Unit,
+    private val onHandEnrolledAction: ((ControlAction, Float) -> Unit)? = null,
     private val onCameraStateChanged: (active: Boolean, error: String?) -> Unit
 ) {
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val eyeDetector = EyeBlinkDetector(context, onEyeTelemetry, onEyeGesture)
-    private val handDetector = HandGestureDetector(context, onHandTelemetry, onHandGesture)
+    private val handDetector = HandGestureDetector(context, onHandTelemetry, onHandGesture, onHandEnrolledAction)
 
     private var cameraProvider: ProcessCameraProvider? = null
     private var previewUseCase: Preview? = null

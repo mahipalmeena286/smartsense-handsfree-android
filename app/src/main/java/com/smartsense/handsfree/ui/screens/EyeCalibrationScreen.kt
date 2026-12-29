@@ -63,6 +63,7 @@ fun EyeCalibrationScreen(
     onLocalEyeTelemetry: (EyeTelemetry) -> Unit,
     onCalibrationModeChanged: (Boolean) -> Unit,
     onRequestCameraPermission: () -> Unit,
+    onOpenEnroll: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -251,6 +252,33 @@ fun EyeCalibrationScreen(
                     color = SmartSenseColors.CoralError,
                     fontSize = 12.sp
                 )
+            }
+
+            // Fingerprint-Style Eye Enrollment Card
+            SectionCard(title = "Fingerprint-Style Setup") {
+                Text(
+                    text = if (eyeSettings.isEnrolled) {
+                        "Verified ✓ — SmartSense remembers your personalized blink timing & thresholds."
+                    } else {
+                        "Required before Eye Control can turn ON. Complete the 4-step camera scan to record & verify your blink."
+                    },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onOpenEnroll,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (eyeSettings.isEnrolled) SmartSenseColors.EmeraldMid else SmartSenseColors.ElectricBlue
+                    )
+                ) {
+                    Text(
+                        text = if (eyeSettings.isEnrolled) "Re-Record Blink Profile" else "Enroll / Train Blink Now",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             // Live Eye Metrics Card

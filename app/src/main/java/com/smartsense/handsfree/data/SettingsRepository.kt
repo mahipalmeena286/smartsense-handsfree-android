@@ -52,6 +52,7 @@ class SettingsRepository(private val context: Context) {
         val EYE_CAL_OPEN_BS = floatPreferencesKey("eye_cal_open_bs")
         val EYE_CAL_CLOSED_BS = floatPreferencesKey("eye_cal_closed_bs")
         val EYE_CALIBRATED = booleanPreferencesKey("eye_calibrated")
+        val EYE_ENROLLED = booleanPreferencesKey("eye_enrolled")
         val EYE_ENABLED_GESTURES = stringPreferencesKey("eye_enabled_gestures")
         val EYE_ACTION_MAP = stringPreferencesKey("eye_action_map")
 
@@ -66,7 +67,10 @@ class SettingsRepository(private val context: Context) {
         val HAND_DETECT_RIGHT = booleanPreferencesKey("hand_detect_right")
         val HAND_ANTI_ACCIDENTAL = booleanPreferencesKey("hand_anti_accidental")
         val HAND_CALIBRATED = booleanPreferencesKey("hand_calibrated")
+        val HAND_ENROLLED = booleanPreferencesKey("hand_enrolled")
         val HAND_CAL_SCALE = floatPreferencesKey("hand_cal_scale")
+        val HAND_TEMPLATE_THRESHOLD = floatPreferencesKey("hand_template_threshold")
+        val HAND_TEMPLATES = stringPreferencesKey("hand_templates")
         val HAND_ENABLED_GESTURES = stringPreferencesKey("hand_enabled_gestures")
         val HAND_ACTION_MAP = stringPreferencesKey("hand_action_map")
 
@@ -123,15 +127,20 @@ class SettingsRepository(private val context: Context) {
         update { s ->
             s.copy(
                 eye = s.eye.copy(
+                    enabled = false,
                     isCalibrated = false,
+                    isEnrolled = false,
                     calibratedOpenEar = 0.31f,
                     calibratedClosedEar = 0.14f,
                     calibratedOpenBlendshape = 0.10f,
-                    calibratedClosedBlendshape = 0.72f
+                    calibratedClosedBlendshape = 0.78f
                 ),
                 hand = s.hand.copy(
+                    enabled = false,
                     isCalibrated = false,
-                    calibratedScale = 1.0f
+                    isEnrolled = false,
+                    calibratedScale = 1.0f,
+                    enrolledTemplates = emptyMap()
                 )
             )
         }
@@ -188,21 +197,25 @@ class SettingsRepository(private val context: Context) {
                 calibratedOpenBlendshape = p[Keys.EYE_CAL_OPEN_BS] ?: 0.10f,
                 calibratedClosedBlendshape = p[Keys.EYE_CAL_CLOSED_BS] ?: 0.78f,
                 isCalibrated = p[Keys.EYE_CALIBRATED] ?: false,
+                isEnrolled = p[Keys.EYE_ENROLLED] ?: false,
                 enabledGestures = eyeEnabledGestures,
                 actionMap = decodeEnumMap(p[Keys.EYE_ACTION_MAP], EyeGesture.entries) { it.defaultAction }
             ),
             hand = HandSettings(
                 enabled = p[Keys.HAND_ENABLED] ?: false,
                 sensitivity = p[Keys.HAND_SENSITIVITY] ?: 0.55f,
-                minConfidence = p[Keys.HAND_MIN_CONFIDENCE] ?: 0.68f,
-                activationDelayMs = p[Keys.HAND_ACTIVATION_DELAY_MS] ?: 480L,
+                minConfidence = p[Keys.HAND_MIN_CONFIDENCE] ?: 0.60f,
+                activationDelayMs = p[Keys.HAND_ACTIVATION_DELAY_MS] ?: 420L,
                 gestureCooldownMs = p[Keys.HAND_COOLDOWN_MS] ?: 1000L,
                 swipeThreshold = p[Keys.HAND_SWIPE_THRESHOLD] ?: 0.15f,
                 detectLeftHand = p[Keys.HAND_DETECT_LEFT] ?: true,
                 detectRightHand = p[Keys.HAND_DETECT_RIGHT] ?: true,
                 antiAccidentalEnabled = p[Keys.HAND_ANTI_ACCIDENTAL] ?: true,
                 isCalibrated = p[Keys.HAND_CALIBRATED] ?: false,
+                isEnrolled = p[Keys.HAND_ENROLLED] ?: false,
                 calibratedScale = p[Keys.HAND_CAL_SCALE] ?: 1.0f,
+                templateMatchThreshold = p[Keys.HAND_TEMPLATE_THRESHOLD] ?: 0.87f,
+                enrolledTemplates = decodeTemplates(p[Keys.HAND_TEMPLATES]),
                 enabledGestures = handEnabledGestures,
                 actionMap = decodeEnumMap(p[Keys.HAND_ACTION_MAP], HandGesture.entries) { it.defaultAction }
             ),
@@ -257,6 +270,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.EYE_CAL_OPEN_BS] = s.eye.calibratedOpenBlendshape
         p[Keys.EYE_CAL_CLOSED_BS] = s.eye.calibratedClosedBlendshape
         p[Keys.EYE_CALIBRATED] = s.eye.isCalibrated
+        p[Keys.EYE_ENROLLED] = s.eye.isEnrolled
         p[Keys.EYE_ENABLED_GESTURES] = s.eye.enabledGestures.joinToString(",") { it.name }
         p[Keys.EYE_ACTION_MAP] = encodeEnumMap(s.eye.actionMap)
 
@@ -270,7 +284,10 @@ class SettingsRepository(private val context: Context) {
         p[Keys.HAND_DETECT_RIGHT] = s.hand.detectRightHand
         p[Keys.HAND_ANTI_ACCIDENTAL] = s.hand.antiAccidentalEnabled
         p[Keys.HAND_CALIBRATED] = s.hand.isCalibrated
+        p[Keys.HAND_ENROLLED] = s.hand.isEnrolled
         p[Keys.HAND_CAL_SCALE] = s.hand.calibratedScale
+        p[Keys.HAND_TEMPLATE_THRESHOLD] = s.hand.templateMatchThreshold
+        p[Keys.HAND_TEMPLATES] = encodeTemplates(s.hand.enrolledTemplates)
         p[Keys.HAND_ENABLED_GESTURES] = s.hand.enabledGestures.joinToString(",") { it.name }
         p[Keys.HAND_ACTION_MAP] = encodeEnumMap(s.hand.actionMap)
 
@@ -356,5 +373,32 @@ class SettingsRepository(private val context: Context) {
                 }
             }.ifEmpty { PerAppScrollProfile.defaults }
         }.getOrDefault(PerAppScrollProfile.defaults)
+    }
+
+    private fun encodeTemplates(map: Map<ControlAction, List<Float>>): String {
+        val obj = JSONObject()
+        map.forEach { (action, vector) ->
+            val arr = JSONArray()
+            vector.forEach { arr.put(it.toDouble()) }
+            obj.put(action.name, arr)
+        }
+        return obj.toString()
+    }
+
+    private fun decodeTemplates(raw: String?): Map<ControlAction, List<Float>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<ControlAction, List<Float>>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val keyName = keys.next()
+                val action = runCatching { ControlAction.valueOf(keyName) }.getOrNull() ?: continue
+                val arr = obj.optJSONArray(keyName) ?: continue
+                val floats = List(arr.length()) { i -> arr.getDouble(i).toFloat() }
+                if (floats.isNotEmpty()) result[action] = floats
+            }
+            result
+        }.getOrDefault(emptyMap())
     }
 }

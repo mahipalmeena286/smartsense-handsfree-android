@@ -135,7 +135,14 @@ class ControlOrchestrator(
         }
     }
 
-    fun setModeEnabled(mode: ControlMode, enabled: Boolean) {
+    fun setModeEnabled(mode: ControlMode, enabled: Boolean): Boolean {
+        val current = _uiState.value.settings
+        if (enabled && mode == ControlMode.EYE && !current.eye.isEnrolled) {
+            return false // Caller should navigate straight to Eye Enrollment!
+        }
+        if (enabled && mode == ControlMode.FINGER && !current.hand.isEnrolled) {
+            return false // Caller should navigate straight to Hand Enrollment!
+        }
         scope.launch {
             settingsRepository.update { s ->
                 when (mode) {
@@ -143,6 +150,47 @@ class ControlOrchestrator(
                     ControlMode.EARPHONE -> s.copy(earphone = s.earphone.copy(enabled = enabled))
                     ControlMode.FINGER -> s.copy(hand = s.hand.copy(enabled = enabled))
                 }
+            }
+            refreshPermissions()
+            syncServiceState()
+        }
+        return true
+    }
+
+    fun completeEyeEnrollment(result: com.smartsense.handsfree.vision.EyeEnrollResult) {
+        scope.launch {
+            settingsRepository.update { s ->
+                s.copy(
+                    eye = s.eye.copy(
+                        enabled = true,
+                        isCalibrated = true,
+                        isEnrolled = true,
+                        calibratedOpenEar = result.openEar,
+                        calibratedClosedEar = result.closedEar,
+                        calibratedOpenBlendshape = result.openBlendshape,
+                        calibratedClosedBlendshape = result.closedBlendshape,
+                        minBlinkMs = result.minBlinkMs,
+                        intentionalBlinkMaxMs = result.intentionalBlinkMaxMs
+                    )
+                )
+            }
+            refreshPermissions()
+            syncServiceState()
+        }
+    }
+
+    fun completeHandEnrollment(templates: Map<ControlAction, List<Float>>, scale: Float) {
+        scope.launch {
+            settingsRepository.update { s ->
+                s.copy(
+                    hand = s.hand.copy(
+                        enabled = true,
+                        isCalibrated = true,
+                        isEnrolled = true,
+                        calibratedScale = scale,
+                        enrolledTemplates = templates
+                    )
+                )
             }
             refreshPermissions()
             syncServiceState()
@@ -308,6 +356,13 @@ class ControlOrchestrator(
         if (!s.screenOn || s.inCalibrationMode) return
         val action = s.settings.hand.actionMap[gesture] ?: gesture.defaultAction
         dispatchAction(ControlMode.FINGER, gesture.label, action)
+    }
+
+    fun onHandEnrolledAction(action: ControlAction, similarity: Float) {
+        val s = _uiState.value
+        if (!s.settings.hand.enabled || !s.settings.hand.isEnrolled) return
+        if (!s.screenOn || s.inCalibrationMode) return
+        dispatchAction(ControlMode.FINGER, "Enrolled (${(similarity * 100).toInt()}%)", action)
     }
 
     private fun handleEarphoneButton(button: EarphoneButton) {

@@ -40,8 +40,10 @@ import com.smartsense.handsfree.ui.screens.CalibrateHubScreen
 import com.smartsense.handsfree.ui.screens.DashboardScreen
 import com.smartsense.handsfree.ui.screens.EarphoneConfigScreen
 import com.smartsense.handsfree.ui.screens.EyeCalibrationScreen
+import com.smartsense.handsfree.ui.screens.EyeEnrollmentScreen
 import com.smartsense.handsfree.ui.screens.GestureCustomizationScreen
 import com.smartsense.handsfree.ui.screens.HandCalibrationScreen
+import com.smartsense.handsfree.ui.screens.HandEnrollmentScreen
 import com.smartsense.handsfree.ui.screens.PermissionsScreen
 import com.smartsense.handsfree.ui.screens.PrivacyScreen
 import com.smartsense.handsfree.ui.screens.ScrollSettingsScreen
@@ -150,7 +152,14 @@ class MainActivity : ComponentActivity() {
                                     if (enabled && mode == ControlMode.EARPHONE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !state.permissions.bluetoothGranted) {
                                         bluetoothPermLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
                                     }
-                                    orchestrator.setModeEnabled(mode, enabled)
+                                    val allowed = orchestrator.setModeEnabled(mode, enabled)
+                                    if (!allowed && enabled) {
+                                        when (mode) {
+                                            ControlMode.EYE -> navController.navigate(Screen.EyeEnroll.route)
+                                            ControlMode.FINGER -> navController.navigate(Screen.HandEnroll.route)
+                                            else -> Unit
+                                        }
+                                    }
                                 },
                                 onToggleScroll = { orchestrator.toggleAiControl() },
                                 onStopAll = { orchestrator.stopAll() },
@@ -188,6 +197,18 @@ class MainActivity : ComponentActivity() {
                         composable(Screen.CalibrateHub.route) {
                             CalibrateHubScreen(
                                 state = state,
+                                onOpenEyeEnroll = {
+                                    if (!state.permissions.cameraGranted) {
+                                        cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                    navController.navigate(Screen.EyeEnroll.route)
+                                },
+                                onOpenHandEnroll = {
+                                    if (!state.permissions.cameraGranted) {
+                                        cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                    navController.navigate(Screen.HandEnroll.route)
+                                },
                                 onOpenEyeCalibration = { navController.navigate(Screen.EyeCalibration.route) },
                                 onOpenHandCalibration = { navController.navigate(Screen.HandCalibration.route) },
                                 onOpenEarphoneConfig = { navController.navigate(Screen.EarphoneConfig.route) }
@@ -221,6 +242,28 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        composable(Screen.EyeEnroll.route) {
+                            EyeEnrollmentScreen(
+                                state = state,
+                                onCalibrationModeChanged = { orchestrator.setCalibrationMode(it) },
+                                onRequestCameraPermission = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+                                onEnrollmentCompleted = { result -> orchestrator.completeEyeEnrollment(result) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Screen.HandEnroll.route) {
+                            HandEnrollmentScreen(
+                                state = state,
+                                onCalibrationModeChanged = { orchestrator.setCalibrationMode(it) },
+                                onRequestCameraPermission = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+                                onEnrollmentCompleted = { templates, scale ->
+                                    orchestrator.completeHandEnrollment(templates, scale)
+                                },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
                         composable(Screen.EyeCalibration.route) {
                             EyeCalibrationScreen(
                                 state = state,
@@ -228,6 +271,12 @@ class MainActivity : ComponentActivity() {
                                 onLocalEyeTelemetry = { orchestrator.onEyeTelemetry(it) },
                                 onCalibrationModeChanged = { orchestrator.setCalibrationMode(it) },
                                 onRequestCameraPermission = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+                                onOpenEnroll = {
+                                    if (!state.permissions.cameraGranted) {
+                                        cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                    navController.navigate(Screen.EyeEnroll.route)
+                                },
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -239,6 +288,12 @@ class MainActivity : ComponentActivity() {
                                 onLocalHandTelemetry = { orchestrator.onHandTelemetry(it) },
                                 onCalibrationModeChanged = { orchestrator.setCalibrationMode(it) },
                                 onRequestCameraPermission = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+                                onOpenEnroll = {
+                                    if (!state.permissions.cameraGranted) {
+                                        cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                    navController.navigate(Screen.HandEnroll.route)
+                                },
                                 onBack = { navController.popBackStack() }
                             )
                         }

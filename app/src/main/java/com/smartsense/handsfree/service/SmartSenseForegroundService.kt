@@ -88,6 +88,7 @@ class SmartSenseForegroundService : LifecycleService() {
             onHandTelemetry = { orchestrator.onHandTelemetry(it) },
             onEyeGesture = { orchestrator.onEyeGesture(it) },
             onHandGesture = { orchestrator.onHandGesture(it) },
+            onHandEnrolledAction = { action, sim -> orchestrator.onHandEnrolledAction(action, sim) },
             onCameraStateChanged = { active, error ->
                 orchestrator.setCameraState(active, error)
                 if (!active) {

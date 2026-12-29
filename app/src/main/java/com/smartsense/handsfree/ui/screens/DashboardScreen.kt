@@ -225,17 +225,16 @@ fun DashboardScreen(
         ModeControlCard(
             title = "Eye Control",
             statusText = when {
-                !state.settings.eye.enabled -> "Disabled"
+                !state.settings.eye.isEnrolled -> "Setup required — tap switch to train"
+                !state.settings.eye.enabled -> "Disabled (Verified ✓)"
                 !state.permissions.cameraGranted -> "Camera permission needed"
                 state.eyeTelemetry.faceDetected -> state.eyeTelemetry.statusText
                 else -> "Waiting for face..."
             },
-            detectionText = if (state.settings.eye.enabled && state.eyeTelemetry.faceDetected) {
-                "Eye Detected"
-            } else if (state.settings.eye.isCalibrated) {
-                "Calibrated"
-            } else {
-                "Not calibrated"
+            detectionText = when {
+                !state.settings.eye.isEnrolled -> "Enroll Req"
+                state.settings.eye.enabled && state.eyeTelemetry.faceDetected -> "Eye Detected"
+                else -> "Verified ✓"
             },
             permissionText = if (state.permissions.cameraGranted) "Cam OK" else "No Cam",
             permissionOk = state.permissions.cameraGranted,
@@ -274,17 +273,16 @@ fun DashboardScreen(
         ModeControlCard(
             title = "Finger Control",
             statusText = when {
-                !state.settings.hand.enabled -> "Disabled"
+                !state.settings.hand.isEnrolled -> "Setup required — tap switch to train"
+                !state.settings.hand.enabled -> "Disabled (Verified ✓)"
                 !state.permissions.cameraGranted -> "Camera permission needed"
                 state.handTelemetry.handDetected -> state.handTelemetry.statusText
-                else -> "Gesture Ready"
+                else -> "Matching enrolled poses..."
             },
-            detectionText = if (state.settings.hand.enabled && state.handTelemetry.handDetected) {
-                "${state.handTelemetry.handedness} Hand"
-            } else if (state.settings.hand.isCalibrated) {
-                "Calibrated"
-            } else {
-                "12 gestures"
+            detectionText = when {
+                !state.settings.hand.isEnrolled -> "Enroll Req"
+                state.settings.hand.enabled && state.handTelemetry.handDetected -> "${state.handTelemetry.handedness} Hand"
+                else -> "Verified ✓"
             },
             permissionText = if (state.permissions.cameraGranted) "Cam OK" else "No Cam",
             permissionOk = state.permissions.cameraGranted,
