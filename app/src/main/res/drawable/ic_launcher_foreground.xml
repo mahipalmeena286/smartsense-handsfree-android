@@ -1,0 +1,43 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Green corner tracking brackets -->
+    <path
+        android:pathData="M26,40 L26,30 C26,27.8 27.8,26 30,26 L40,26"
+        android:strokeWidth="4.2"
+        android:strokeColor="#18E076"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M68,26 L78,26 C80.2,26 82,27.8 82,30 L82,40"
+        android:strokeWidth="4.2"
+        android:strokeColor="#18E076"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M26,68 L26,78 C26,80.2 27.8,82 30,82 L40,82"
+        android:strokeWidth="4.2"
+        android:strokeColor="#18E076"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M68,82 L78,82 C80.2,82 82,80.2 82,78 L82,68"
+        android:strokeWidth="4.2"
+        android:strokeColor="#18E076"
+        android:strokeLineCap="round" />
+    <!-- Outer blue eye shape -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29,54 C35.5,41 44.5,35.5 54,35.5 C63.5,35.5 72.5,41 79,54 C72.5,67 63.5,72.5 54,72.5 C44.5,72.5 35.5,67 29,54 Z" />
+    <!-- Iris -->
+    <path
+        android:fillColor="#1A7CFF"
+        android:pathData="M54,54m-12.5,0a12.5,12.5 0,1 1,25 0a12.5,12.5 0,1 1,-25 0" />
+    <!-- Pupil -->
+    <path
+        android:fillColor="#08152E"
+        android:pathData="M54,54m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <!-- Specular highlight -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49.5,49.5m-2.7,0a2.7,2.7 0,1 1,5.4 0a2.7,2.7 0,1 1,-5.4 0" />
+</vector>

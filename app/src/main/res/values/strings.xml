@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">SmartSense</string>
+    <string name="app_full_name">SmartSense – AI Hands-Free Control</string>
+    <string name="accessibility_service_label">SmartSense Hands-Free Control</string>
+    <string name="accessibility_service_description">Allows SmartSense to perform smooth scrolling and navigation actions (Back, Home, Recents, Notifications) triggered by your intentional eye blinks, hand gestures, or earphone buttons. All camera processing stays 100% on your device; no images or screen contents are uploaded or stored.</string>
+    <string name="notification_channel_name">SmartSense Control Service</string>
+    <string name="notification_channel_desc">Shows active eye tracking, hand gesture, earphone, and scrolling status with quick controls.</string>
+</resources>
