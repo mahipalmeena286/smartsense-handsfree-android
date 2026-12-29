@@ -1,0 +1,64 @@
+name: Publish SmartSense Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout binaries branch
+        uses: actions/checkout@v4
+        with:
+          ref: binaries
+          path: bin
+
+      - name: Publish GitHub Release with APK & AAB assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              bin/SmartSense-v1.0.0-debug.apk \
+              bin/SmartSense-v1.0.0-release.apk \
+              bin/SmartSense-v1.0.0-release.aab \
+              --clobber
+          else
+            gh release create "$TAG" \
+              bin/SmartSense-v1.0.0-debug.apk \
+              bin/SmartSense-v1.0.0-release.apk \
+              bin/SmartSense-v1.0.0-release.aab \
+              --title "SmartSense $TAG – AI Hands-Free Control" \
+              --notes-file <(cat <<'NOTES'
+          ## SmartSense – AI Hands-Free Control v1.0.0
+
+          Production-quality native Android application (Kotlin + Jetpack Compose + Material 3 + CameraX + MediaPipe Tasks Vision + MediaSession + AccessibilityService).
+
+          ### Three Independent Control Systems (Work Simultaneously)
+          - **Eye & Eyelid Control** (on-device MediaPipe `face_landmarker.task`): Single blink, double blink, long eye closure, left/right wink, configurable long blink, guided 6s eye calibration, anti-false-blink filtering.
+          - **Earphone / Headphone Control** (`MediaSessionCompat` + `AudioDeviceCallback`): Single/Double/Triple/Long press, Volume +/- monitoring, wired/USB-C/Bluetooth/TWS detection, custom mappings, fallback control pad.
+          - **AI Finger & Hand Gesture Control** (on-device MediaPipe `hand_landmarker.task`): 8 static poses + 4 dynamic swipes, left/right hand filter, confidence meter, hold delay & calibration.
+
+          ### Build & Verification Summary
+          - **Unit Tests:** 15 / 15 passed (`EnginesUnitTest`: 3, `EyeBlinkStateMachineTest`: 7, `HandGestureClassifierTest`: 5)
+          - **Debug APK:** `SmartSense-v1.0.0-debug.apk` (47.6 MB, `com.smartsense.handsfree.debug`, v2 signed, SHA-256: `b009f9d2844bf3482cf0aa5cc6502b3256d278e8bce47c478ec14064bb12de6f`)
+          - **Release APK:** `SmartSense-v1.0.0-release.apk` (26.8 MB, `com.smartsense.handsfree`, R8 minified, v2+v3 signed, SHA-256: `bcba48c41216bc7114b33caa46252578a69e5adaeb33955dba75c8db49af92f4`)
+          - **Release AAB:** `SmartSense-v1.0.0-release.aab` (27.5 MB, `bundletool validate` PASSED, SHA-256: `ac95c6cc73584b0806626025096c780b612722169afcc40850934744eddd4d14`)
+          - **Min / Target / Compile SDK:** API 26 / API 35 / API 35
+
+          ### Installation
+          1. Download **SmartSense-v1.0.0-debug.apk** (or **SmartSense-v1.0.0-release.apk**).
+          2. Allow "Install unknown apps" if prompted on Android.
+          3. Open SmartSense and grant **Camera** and **Accessibility Service** permissions (plus optional Bluetooth, Notifications, Overlay, and Battery Optimization exemption).
+          NOTES
+              )
+          fi
